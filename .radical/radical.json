@@ -4986,6 +4986,9 @@
     ] },
     { "element": "d61dc306-d8d6-402f-8996-b2bc8320dbf1", "name": "Personal data guessed, not quoted", "tests": [
       "packages/common/tests/forgeHubCheck.test.ts › the Hub check after a stage › an answer about people that asks for more than the default stands as a guess; the size does not, nor one that asks for less (Personal data guessed, not quoted)"
+    ] },
+    { "element": "598bab60-bb56-4965-a45a-0d4d723a624c", "name": "Decision covers a new element", "tests": [
+      "packages/common/tests/concernPacks.test.ts › coverWithDecision › a decision the model has covers an element made later, its rules with it (Decision covers a new element)"
     ] }
   ]
 }

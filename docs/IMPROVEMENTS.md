@@ -409,6 +409,9 @@ turned `radical check` red. The import did not say where a script is registered 
 - **`<= baseline` without a baseline is not judged.** Two packs asked for no more old violations than there are, as
   `<= baseline`. `radical check` knows a baseline only from earlier runs handed to it, so 999 violations passed with a
   warning. The packs now ask for today's number; the check could say what to hand it, or read the main branch's last run.
+- **Over MCP a pack can still come in twice.** Studio's Forge makes a decision the model has cover the elements made
+  later; `forge_import_hub_concept` called again for them brings a second copy of the pack, as before. It should offer
+  the same, or say which decision to bind.
 
 ### Dogfooding (2026-12-20): a harness for a Go repository
 

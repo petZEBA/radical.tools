@@ -182,6 +182,24 @@ export function decisionMade(pack: Pick<ConcernPack, 'concern'>, nodes: Record<s
   return ['accepted', 'proposed'].map((status) => marked.find((n) => prop(n, 'status') === status)).find(Boolean)
 }
 
+/** The relations that make an accepted decision of the pack, already in the
+ *  model, cover `elements` too: from the ADR and the fitness functions that
+ *  implement it to each it does not constrain yet. Null when the model has no
+ *  such decision, and for an ADR that settles several concerns at once
+ *  ("Concerns not needed"). Brought in again instead, the pack stood in the
+ *  model twice, its rules with it. */
+export function coverWithDecision(pack: Pick<ConcernPack, 'concern'>, elements: string[], nodes: Record<string, C4Node>, relations: Record<string, C4Relation>): { adr: C4Node; relations: Array<Omit<C4Relation, 'id'>> } | null {
+  const adr = Object.values(nodes).find((n) => n.type === 'adr' && prop(n, 'status') === 'accepted' && concernsOf(n).join() === pack.concern.id)
+  if (!adr) return null
+  const all = Object.values(relations)
+  const rules = all.filter((r) => r.relationType === 'implements' && r.targetId === adr.id && nodes[r.sourceId]?.type === 'fitness-fn').map((r) => r.sourceId)
+  const there = new Set(all.filter((r) => r.relationType === 'constrains').map((r) => `${r.sourceId} ${r.targetId}`))
+  return {
+    adr,
+    relations: [adr.id, ...rules].flatMap((sourceId) => elements.filter((el) => !there.has(`${sourceId} ${el}`)).map((targetId) => ({ sourceId, targetId, relationType: 'constrains' }))),
+  }
+}
+
 /** Whether `id`, or an element that contains it, is in `settled`. */
 function within(id: string, settled: Set<string>, nodes: Record<string, C4Node>): boolean {
   for (let cur: string | undefined = id; cur; cur = nodes[cur]?.parentId) if (settled.has(cur)) return true

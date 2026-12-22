@@ -4848,6 +4848,12 @@
     "targetId": "ccd1ab26-ff07-4a21-bb68-1d62c38fbdc3"
   },
   {
+    "id": "2844b8fa-9414-4b46-a1f0-d358e7545f0f",
+    "relationType": "verifies",
+    "sourceId": "598bab60-bb56-4965-a45a-0d4d723a624c",
+    "targetId": "f7db010b-e15a-4bf1-9f42-e85b0e930e56"
+  },
+  {
     "id": "284bb7bf-9bc6-4838-8ca5-f8a955902f21",
     "label": "reads, writes and polls Markdown folders",
     "relationType": "interacts",
@@ -15847,6 +15853,12 @@
     "targetId": "66f52b96-9f8d-4129-bd59-9bf173fee29d"
   },
   {
+    "id": "7f5bc06b-f3d1-45ff-9819-6019a006e818",
+    "relationType": "satisfies",
+    "sourceId": "ff9c535a-4924-4b30-b055-0a329c542dea",
+    "targetId": "f7db010b-e15a-4bf1-9f42-e85b0e930e56"
+  },
+  {
     "id": "7f6251d2-a387-4db0-bb66-5588ea025ccf",
     "relationType": "verifies",
     "sourceId": "1480bdf5-1800-4854-8000-8ad63200a29c",
@@ -18110,6 +18122,12 @@
     "relationType": "verifies",
     "sourceId": "4cf7fd00-52c2-4db5-8400-117aff7f3d3c",
     "targetId": "86ed19b4-4ff0-4fc3-a24c-612527247841"
+  },
+  {
+    "id": "92358d48-0258-4ada-8338-20b2f04b6451",
+    "relationType": "satisfies",
+    "sourceId": "8976767a-65f3-4b1e-b5c3-db5d61409d0f",
+    "targetId": "f7db010b-e15a-4bf1-9f42-e85b0e930e56"
   },
   {
     "id": "923ac395-85f0-49a8-a2ea-2325c1b15d4c",
@@ -28436,6 +28454,13 @@
     "relationType": "satisfies",
     "sourceId": "44fbd164-6749-44bd-9c78-c4661649dd23",
     "targetId": "03d5327a-8a72-49c8-a35a-8193bea8cb71"
+  },
+  {
+    "id": "e54daed3-2b52-43c9-8fe9-aa06d408964b",
+    "quote": "a Forge whose model stays in proportion to the system described",
+    "relationType": "derives",
+    "sourceId": "f7db010b-e15a-4bf1-9f42-e85b0e930e56",
+    "targetId": "47934057-f7af-4796-8091-478da5cdd2fe"
   },
   {
     "id": "e56948b7-45d4-44f5-8743-7f81d1b5e57e",

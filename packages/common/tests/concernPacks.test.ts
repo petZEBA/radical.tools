@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { C4Node } from '../src/c4'
+import type { C4Node, C4Relation } from '../src/c4'
 import type { HubConcept, HubRadicalDoc, TemplateParam } from '../src/hubFormat'
 import { builtInC4Metamodel, builtInGovernanceMetamodel } from '../src/metamodel'
-import { buildConcernInsert, concernPackProblems, CONCERN_GROUPS, metamodelProblem } from '../src/concerns'
+import { buildConcernInsert, concernPackProblems, CONCERN_GROUPS, coverWithDecision, metamodelProblem } from '../src/concerns'
 
 const option = (value: string, description = `Pick ${value} when it fits.`) => ({ value, label: value, description })
 const question = (key: string): TemplateParam => ({ key, label: `${key}?`, defaultValue: 'a', options: [option('a'), option('b')] })
@@ -170,5 +170,23 @@ describe('buildConcernInsert', () => {
       .toThrow('the metamodel "C4 (built-in)" has no type need, adr, nor relation constrains, which the pack brings: it needs one that holds decisions and requirements, such as Radical')
     expect(metamodelProblem(concept, builtInGovernanceMetamodel())).toBeNull()
     expect(metamodelProblem(concept, undefined)).toBeNull()
+  })
+})
+
+describe('coverWithDecision', () => {
+  it('a decision the model has covers an element made later, its rules with it (Decision covers a new element)', () => {
+    const el = (id: string, type: string, extra: Record<string, unknown> = {}): C4Node => ({ id, type, label: id, x: 0, y: 0, width: 1, height: 1, collapsed: false, ...extra }) as unknown as C4Node
+    const link = (id: string, sourceId: string, targetId: string, relationType: string): C4Relation => ({ id, sourceId, targetId, relationType }) as unknown as C4Relation
+    const pack = { concern: { id: 'authorization' } } as unknown as Parameters<typeof coverWithDecision>[0]
+    const model = (adr: Record<string, unknown>): Record<string, C4Node> => Object.fromEntries([el('api', 'container'), el('web', 'webapp'), el('rule', 'fitness-fn'), el('adr', 'adr', adr)].map((n) => [n.id, n]))
+    const relations = Object.fromEntries([link('1', 'rule', 'adr', 'implements'), link('2', 'adr', 'api', 'constrains'), link('3', 'rule', 'api', 'constrains')].map((r) => [r.id, r]))
+    const covered = coverWithDecision(pack, ['api', 'web'], model({ concern: 'authorization', status: 'accepted' }), relations)
+    expect(covered!.adr.id).toBe('adr')
+    expect(covered!.relations).toEqual([
+      { sourceId: 'adr', targetId: 'web', relationType: 'constrains' },
+      { sourceId: 'rule', targetId: 'web', relationType: 'constrains' },
+    ])
+    expect(coverWithDecision(pack, ['web'], model({ concern: 'authorization', status: 'proposed' }), relations)).toBeNull()
+    expect(coverWithDecision(pack, ['web'], model({ concern: 'authorization, audit-trail', status: 'accepted' }), relations)).toBeNull()
   })
 })

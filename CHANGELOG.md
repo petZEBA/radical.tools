@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Technology stack, a pack with empty places.** The team writes what the frontend, the backend, the database, the communication and the infrastructure are built on, anything else, and why; the Hub proposes no technology. While a place other than *Other* is empty, the decision comes in as proposed, on the Hub, in Studio, in Radical Forge and over MCP, and `radical check` goes on asking for it. Its two rules: nothing in use that the decision does not name, and no version its maker has stopped supporting.
 
 ### Fixed
+- Radical Forge's last check brought in a second copy of a pack it had decided on earlier, when elements made later raised the concern again. The decision it has, and its rules, now cover those elements too.
 - Cancelling one pack of a Hub link with several lost the packs after it, or brought the cancelled one back. They are on one list now.
 - The Hub's first page no longer moves while the catalogue loads, a pack opened from it closes back to it, and each group in the catalogue counts the packs the search finds.
 - An open pack fits a phone's screen on the Hub: the close button was off the screen and the text a narrow strip.

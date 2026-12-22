@@ -100,7 +100,7 @@ import {
 import { buildGherkinFiles } from '@radical/common/formats/exportGherkin'
 import { downloadGherkinFiles } from '../export/downloadGherkinFiles'
 import { useHubStore } from '@radical/ui/store/hubStore'
-import { alreadyProposed, answersProblem, concernPacks, decisionStatus, type ConcernPack } from '@radical/common/concerns'
+import { alreadyProposed, answersProblem, concernPacks, coverWithDecision, decisionStatus, type ConcernPack } from '@radical/common/concerns'
 import { keysOnTop } from '@radical/ui/components/keysHere'
 import { importConcernPackIntoDiagram } from '../hub/importConcept'
 import { askClarifyingQuestions, askHubCheck } from '../ai/forgeClarify'
@@ -857,6 +857,15 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
         const missing = given.find((id) => !nodes[id])
         if (missing) return { ok: false, resultText: `${SETTLE_CONCERN}: the model has no element ${missing}.` }
         const bindTo = given.length ? given : concernBindTargets(pack, nodes, diagram.getRelations(), diagram.getMetamodel?.())
+        // Decided earlier in the run for other elements: that decision covers these too.
+        const decided = bindTo.length ? coverWithDecision(pack, bindTo, nodes, diagram.getRelations()) : null
+        if (decided) {
+          const before = new Set(Object.keys(diagram.getRelations()))
+          for (const r of decided.relations) diagram.addRelation(r)
+          for (const id of Object.keys(diagram.getRelations())) if (!before.has(id)) made.add(id)
+          settled++
+          return { ok: true, resultText: `The model has the decision of "${pack.name}" already ("${decided.adr.label}"): it and its checks now also cover ${bindTo.map((id) => nodes[id]?.label ?? id).join(', ')}.` }
+        }
         try {
           const { insert } = importConcernPackIntoDiagram(await loadHubConcept(pack.id), { ...concernAnswersOf(pack, undefined, hubState.scope), ...answers }, bindTo)
           for (const id of [...Object.keys(insert.nodes), ...Object.keys(insert.relations ?? {})]) made.add(id)
