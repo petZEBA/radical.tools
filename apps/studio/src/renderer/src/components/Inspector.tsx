@@ -28,7 +28,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { changeWork } from '@radical/common/branchChanges'
-import { HUB_RULE, testsRanAt, withBoundTests } from '@radical/common/check'
+import { testsRanAt, withBoundTests } from '@radical/common/check'
+import { hubNotRead } from './inspector/notChecked'
 import type { C4Node, C4Relation } from '@radical/common/c4'
 import { useDiagramStore } from '@radical/ui/store/diagramStore'
 import { showElement, toggleInspector, useInspectorNav, usePlaceHold, type InspectorTab } from '../navigation'
@@ -284,9 +285,6 @@ function SideNav({ tab, onTab, check, branch, work }: {
     </div>
   )
 }
-
-/** Whether the project's Hub was not read, so open decisions were not checked. */
-export const hubNotRead = (check: NonNullable<ReturnType<typeof useInspectorStore.getState>['check']>): boolean => check.findings.some((f) => f.rule === HUB_RULE.id)
 
 /** What a count of findings to settle stands for, with the count of
  *  errors radical check reports when that differs (a rule over its baseline

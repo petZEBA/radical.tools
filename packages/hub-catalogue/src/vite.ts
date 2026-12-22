@@ -43,6 +43,8 @@ export function hubCataloguePlugin(opts: { hubDir?: string } = {}): Plugin {
         const send = (body: string): void => {
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           res.setHeader('Cache-Control', 'no-store')
+          // Studio reads it from another port.
+          res.setHeader('Access-Control-Allow-Origin', '*')
           res.end(body)
         }
         try {

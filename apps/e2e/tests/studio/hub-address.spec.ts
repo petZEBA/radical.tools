@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test as plain, fixture } from '../../support/fixtures'
 import { ModelFolder, test } from '../../support/folder'
 import { serializeToMdFolder } from '@radical/common/formats/mdFolder'
@@ -63,6 +63,11 @@ async function openInspector(page: Page): Promise<void> {
   await expect(button).toBeEnabled({ timeout: 10_000 })
   await button.click()
 }
+/** A main button stands out: its white text is on a colour. */
+async function expectFilled(button: Locator): Promise<void> {
+  await expect(button).toBeVisible()
+  expect(await button.evaluate((b) => getComputedStyle(b).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+}
 /** The open decisions listed in Debt, their group unfolded. */
 async function openDecisions(page: Page) {
   await page.getByRole('tablist', { name: 'Inspector' }).getByRole('tab', { name: /^Debt/ }).click()
@@ -96,9 +101,12 @@ test('a company\'s Hub named by the repository is read once accepted, and gives 
   const status = report(page).locator('.hub-status')
   await expect(status).toContainText('takes its packs from the Hub hub.acme.example, which you have not accepted in this Studio')
   await expect(report(page).locator('.insp-verdict')).toContainText('Open decisions not checked')
+  await expect(report(page).getByRole('region', { name: 'To fix' })).toContainText('Nothing to fix so far, but open decisions were not checked: the Hub was not read.')
   expect(hub.asked).toEqual([])
 
-  await status.getByRole('button', { name: 'Accept this Hub' }).click()
+  const accept = status.getByRole('button', { name: 'Accept this Hub' })
+  await expectFilled(accept)
+  await accept.click()
   await expect(status).toHaveCount(0)
   await expect(await openDecisions(page)).toContainText('Backup at Acme')
 
@@ -150,6 +158,8 @@ test('an address that is no Hub\'s is refused, naming the file, and corrected in
   await dialog.getByRole('button', { name: 'Another Hub…' }).click()
   const settings = page.getByRole('dialog', { name: 'Radical Hub' })
   await expect(settings).toContainText('Kept in the repository\'s .radical/radical.json')
+  await expectFilled(settings.getByRole('button', { name: 'Use this Hub' }))
+  await expect(settings.locator('.hub-status').getByRole('button')).toHaveText(['Try again'])
   await settings.getByLabel('Address').fill('hub.acme.example')
   await settings.getByRole('button', { name: 'Use this Hub' }).click()
   await expect(settings.getByRole('alert')).toContainText('A Hub\'s address is an https address')

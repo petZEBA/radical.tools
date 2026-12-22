@@ -15,8 +15,8 @@ import { closeHubDialog, openHubDialog, useHubDialog } from '../hub/hubDialog'
 import { useDialogFocus } from './dialogKeys'
 
 /** What is to know of the Hub, with what the person can do; nothing when it
- *  was read whole. */
-export function HubStatus(): React.ReactElement | null {
+ *  was read whole. `inDialog`: beside the address itself, which needs no way to it. */
+export function HubStatus({ inDialog = false }: { inDialog?: boolean }): React.ReactElement | null {
   const hub = useHubStore((s) => s.hub)
   const loading = useHubStore((s) => s.loading)
   const fetchConcepts = useHubStore((s) => s.fetchConcepts)
@@ -31,7 +31,7 @@ export function HubStatus(): React.ReactElement | null {
         {other
           ? <button type="button" className="nw-btn primary" onClick={() => void acceptHub(hub.hub)}>Accept this Hub</button>
           : <button type="button" className="nw-btn secondary" disabled={loading} onClick={() => void fetchConcepts(true)}>{loading ? 'Asking the Hub…' : 'Try again'}</button>}
-        <button type="button" className="nw-btn ghost" onClick={openHubDialog}>Another Hub…</button>
+        {!inDialog && <button type="button" className="nw-btn ghost" onClick={openHubDialog}>Another Hub…</button>}
       </div>
     </div>
   )
@@ -120,7 +120,7 @@ function HubAddress(): React.ReactElement {
           {place && <p id="hub-dialog-where" className="hub-dialog-where">{WHERE[place]}</p>}
           {problem && <p className="hub-dialog-problem" role="alert">{problem}</p>}
           {!problem && text === null && <PackCount />}
-          <HubStatus />
+          <HubStatus inDialog />
           {place !== 'unreachable' && <HubActions busy={busy} ours={now === DEFAULT_HUB} changed={!!place && !!text?.trim() && text !== now} onDefault={() => void save('')} />}
         </form>
       </div>

@@ -4251,6 +4251,7 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
 .insp-tofix h2:focus { outline: none; }
 .insp h2 > .insp-pill { margin-left: 8px; vertical-align: 1px; }
 .insp-clear { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; border-left: 3px solid var(--success); color: var(--text-secondary); }
+.insp-clear.wait { border-left-color: var(--warning); }
 .insp-clear b { color: var(--text-primary); }
 /* What the model names as a check and nothing ran: neither to fix nor fine. */
 .insp-notchecked { display: grid; gap: 10px; padding: 12px 14px; border-left: 3px solid var(--warning); color: var(--text-secondary); }
