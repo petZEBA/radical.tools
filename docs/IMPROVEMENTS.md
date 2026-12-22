@@ -6149,9 +6149,12 @@ along the way. They are in the code or the manual, not the model, and none is
 fixed yet:
 
 1. **The bundled Hub catalogue fallback probably fails in every build.**
-   hubStore falls back to `/hub/` on Studio's own origin. deploy.yml uploads
+   hubStore falls back to `/hub/v2/` on Studio's own origin. deploy.yml uploads
    only Studio's assets/ and index.html, so CloudFront answers that path with
-   index.html. In the desktop app (file://) `/hub/` is the filesystem root.
+   index.html. In the desktop app (file://) `/hub/v2/` is the filesystem root.
+   Confirmed on 2026-12-22 (studio.radical.tools/hub/index.json is a page; in
+   Electron the fetch fails). The Inspector reads its concern packs only from
+   that copy, so outside a development build it reports no open concern.
 2. **The desktop CSP may block AI and Hub fetches.** The production policy
    in src/main has no connect-src, so it falls back to 'self'. Not verified
    in a running app.

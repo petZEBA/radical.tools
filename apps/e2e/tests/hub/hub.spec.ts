@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { HUB_DIR } from '@radical/common/hubFormat'
 import { test, expect } from '../../support/fixtures'
 
 // Hub (hub.radical.tools): the catalogue of concern packs and its read-only viewer.
@@ -11,13 +12,13 @@ const CONCEPT = 'concern-authentication'
 const CONCEPT_NAME = 'Authentication'
 
 async function catalogue(page: Page): Promise<Concept[]> {
-  const res = await page.request.get('hub/index.json')
+  const res = await page.request.get(`${HUB_DIR}/index.json`)
   expect(res.ok()).toBe(true)
   return res.json()
 }
 
 test.beforeEach(async ({ page, baseURL, studio }) => {
-  // The Hub reads the catalogue served beside it: this build's out/hub/, as
+  // The Hub reads the catalogue served beside it: this build's out/hub/v2/, as
   // JSON the way the CDN serves it.
   await page.route('**/hub/**', async (route) => {
     const local = new URL(new URL(route.request().url()).pathname.slice(1), baseURL)
@@ -80,7 +81,7 @@ test('open a concept from the catalogue', async ({ page, studio }) => {
 
 for (const view of ['read', 'canvas', 'wiki', 'table'] as const) {
   test(`concept ${view} view`, async ({ page, studio }) => {
-    const concept = await (await page.request.get(`hub/concern/${CONCEPT}.radical`)).json()
+    const concept = await (await page.request.get(`${HUB_DIR}/concern/${CONCEPT}.radical`)).json()
     await page.goto(`/#/c/${CONCEPT}/v/${view}`)
     await studio.until(page.getByText(concept.hub.name, { exact: true }).first())
     // A concern pack opens on its default answers: as many elements as the
@@ -100,7 +101,7 @@ for (const view of ['read', 'canvas', 'wiki', 'table'] as const) {
 }
 
 test('a concern pack shows its group', async ({ page, studio }) => {
-  const pack = await (await page.request.get(`hub/concern/${CONCEPT}.radical`)).json()
+  const pack = await (await page.request.get(`${HUB_DIR}/concern/${CONCEPT}.radical`)).json()
   await page.goto(`/#/c/${CONCEPT}/v/wiki`)
   await studio.until(page.getByText(pack.hub.name, { exact: true }).first())
   await expect(page.locator('.hub-toolbar-cat')).toHaveText(/Security/)
@@ -109,7 +110,7 @@ test('a concern pack shows its group', async ({ page, studio }) => {
 test('the answers panel previews what an answer brings in', async ({ page, studio }) => {
   // Kept apart: a third rule only where several customers share the system.
   const id = 'concern-authorization'
-  const pack = await (await page.request.get(`hub/concern/${id}.radical`)).json()
+  const pack = await (await page.request.get(`${HUB_DIR}/concern/${id}.radical`)).json()
   await page.goto(`/#/c/${id}/v/canvas`)
   const panel = page.getByRole('complementary', { name: 'Answers' })
   await studio.until(panel)
@@ -296,7 +297,7 @@ for (const [device, size] of [['desktop', { width: 1440, height: 900 }], ['phone
     })
     let arrive = (): void => {}
     const arrived = new Promise<void>((resolve) => { arrive = resolve })
-    await page.route('**/hub/index.json', async (route) => { await arrived; await route.fallback() })
+    await page.route(`**/${HUB_DIR}/index.json`, async (route) => { await arrived; await route.fallback() })
     await page.goto('/')
     const mine = page.getByRole('region', { name: 'Your project' })
     await studio.until(mine)

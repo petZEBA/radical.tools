@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { summarize, type HubRadicalDoc } from '@radical/common/hubFormat'
+import { HUB_DIR, summarize, type HubRadicalDoc } from '@radical/common/hubFormat'
 import { test, expect } from '../../support/fixtures'
 
 // The Hub's catalogue and viewer on a small catalogue of its own: concepts
@@ -38,7 +38,7 @@ const DOCS = SPECS.map(doc)
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/hub/**', async (route) => {
-    const path = new URL(route.request().url()).pathname.replace(/^\/hub\//, '')
+    const path = new URL(route.request().url()).pathname.replace(`/${HUB_DIR}/`, '')
     if (path === 'index.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify(DOCS.map((d) => summarize(d))) })
     const found = DOCS.find((d) => `${d.hub.category}/${d.hub.id}.radical` === path)
     if (!found) return route.abort()
@@ -235,7 +235,7 @@ test('a pack says on its card for which project profiles it is on (Packs browsed
       when: [{ SIZE: ['small', 'team'] }],
     } } },
   })
-  await page.route('**/hub/index.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(profiled.map((d) => summarize(d))) }))
+  await page.route(`**/${HUB_DIR}/index.json`, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(profiled.map((d) => summarize(d))) }))
   await page.goto('/#/browse')
   const card = page.locator('.hub-card', { has: page.locator('.hub-card-name', { hasText: /^Backups$/ }) })
   await expect(card.locator('.hub-card-when')).toHaveText('On when it is more than a prototype')

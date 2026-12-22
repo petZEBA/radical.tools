@@ -47,7 +47,7 @@ interface ScriptOptions {
 async function scriptAnthropic(page: Page, stages: ScriptedStage[], options: ScriptOptions = {}): Promise<string[]> {
   const stagePrompts: string[] = []
   // The Hub's catalogue, bundled with this build: none unless the test asks for the Hub check.
-  if (!options.hub) await page.route(/\/hub\/index\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: '[]' }))
+  if (!options.hub) await page.route(/\/hub\/v\d+\/index\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: '[]' }))
   // The Hub's packs, from this build's Hub instead of hub.radical.tools.
   else await page.route(/^https:\/\/hub\.radical\.tools\/hub\//, async (route) => {
     const response = await route.fetch({ url: `http://localhost:${HUB_PORT}` + new URL(route.request().url()).pathname })

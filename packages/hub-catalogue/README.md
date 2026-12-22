@@ -21,7 +21,10 @@ The Architecture Hub's catalogue of concern packs and the tooling around it.
 - `@radical/hub-catalogue`: `readCatalogue`, `validateCatalogue`, `buildIndex`,
   `CATALOGUE_DIR`.
 - `@radical/hub-catalogue/vite`: `hubCataloguePlugin()`. It serves the catalogue
-  under `/hub/` in dev and emits it at build time.
+  under `/hub/v2/` (`HUB_DIR` in `@radical/common/hubFormat`) in dev and emits it
+  at build time. The number goes up when an installed desktop app would misread
+  the new packs; what the earlier addresses hold stays as it was (ADR *The Hub's
+  catalogue has its version in its address*).
 
 ## The standard
 

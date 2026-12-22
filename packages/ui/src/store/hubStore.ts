@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import {
   HUB_INDEX_FILE,
   conceptMatches,
+  HUB_DIR,
   docToConcept,
   type HubConcept,
   type HubConceptSummary,
@@ -14,8 +15,8 @@ export type { HubConcept, HubConceptMeta, HubConceptSummary, HubCategory, HubImp
 
 // ─── Hub catalogue ───────────────────────────────────────────────────────────
 //
-// `hub/index.json` lists concept summaries; each concept is a Radical Studio
-// document at `hub/<category>/<id>.radical` fetched on demand (see hubFormat.ts).
+// `hub/v2/index.json` lists concept summaries; each concept is a Radical Studio
+// document at `hub/v2/<category>/<id>.radical` fetched on demand (see hubFormat.ts).
 
 // ─── Store types ────────────────────────────────────────────────────────────
 
@@ -65,8 +66,8 @@ export type HubSortKey = 'name' | 'category' | 'connections'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const REMOTE_BASE = 'https://hub.radical.tools/hub/'
-const LOCAL_BASE = '/hub/'
+const LOCAL_BASE = `/${HUB_DIR}/`
+const REMOTE_BASE = `https://hub.radical.tools${LOCAL_BASE}`
 
 /** The concepts of the catalogue this build bundles, read from the app
  *  itself (never the network): what the check's critic compares a model

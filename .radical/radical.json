@@ -5034,6 +5034,14 @@
     ] },
     { "element": "d8572131-dc06-44cf-9a4b-f5248e8c5553", "name": "Several packs added in a milestone", "tests": [
       "apps/e2e/tests/studio/hub-import.spec.ts › several packs added in a milestone say that their views wait for it to reach the model"
+    ] },
+    { "element": "78112b3d-6dad-4408-891d-c26cb55a372f", "name": "The deploy writes one catalogue version", "tests": [
+      "tools/ci/hubCatalogue.test.mjs › The deploy writes one catalogue version"
+    ] },
+    { "element": "e66be393-ba51-4056-a315-49d26aeaa283", "name": "A new catalogue beside the old one", "tests": [
+      "tools/ci/hubCatalogue.test.mjs › The deploy writes one catalogue version › the catalogue goes to the address of this version, and nothing an older app reads is written or deleted",
+      "packages/hub-catalogue/tests/address.test.ts › the catalogue's address › names a version, and a build holds the catalogue there and nowhere else",
+      "packages/ui/tests/hubOwnCatalogue.test.ts › the catalogue a build reads › is the one beside it in the Hub, and the Hub's in Studio"
     ] }
   ]
 }

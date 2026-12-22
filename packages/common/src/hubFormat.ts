@@ -4,8 +4,8 @@
 // nodes + relations, openable in the studio as-is) with one extra top-level
 // `hub` block carrying the catalogue metadata. The catalogue lives in the
 // @radical/hub-catalogue package (catalogue/<category>/<id>.radical) and is served
-// verbatim under hub/;
-// `hub/index.json` (generated at build time, see @radical/hub-catalogue) lists
+// verbatim under hub/v2/ (HUB_DIR);
+// `hub/v2/index.json` (generated at build time, see @radical/hub-catalogue) lists
 // lightweight summaries so the UI can browse without downloading every file.
 //
 // This module is imported by both the renderer and the node-side build
@@ -95,7 +95,7 @@ export interface HubConceptMeta {
   sources?: HubSource[]
 }
 
-/** On-disk shape of `hub/<category>/<id>.radical`. */
+/** On-disk shape of `hub/v2/<category>/<id>.radical`. */
 export interface HubRadicalDoc {
   hub: HubConceptMeta
   nodes: Array<Record<string, unknown>>
@@ -116,7 +116,7 @@ export interface HubConcept extends HubConceptMeta {
   views?: Array<Record<string, unknown>>
 }
 
-/** One entry of `hub/index.json`. Enough to render cards and decide drop
+/** One entry of `hub/v2/index.json`. Enough to render cards and decide drop
  *  targets without fetching the concept file. */
 export interface HubConceptSummary extends HubConceptMeta {
   /** Path of the concept file, relative to the hub root (`<category>/<id>.radical`). */
@@ -167,6 +167,14 @@ export interface HubImportRecord {
 }
 
 export const HUB_INDEX_FILE = 'index.json'
+
+/** Where the catalogue is served, with its version (ADR The Hub's catalogue
+ *  has its version in its address). The desktop app reads it live, however
+ *  old the app is: the number goes up when an installed app would misread
+ *  the new packs, and what lies at the earlier addresses stays as it was.
+ *  `hub/` itself holds the catalogue of 0.7.2, which no build makes any more.
+ *  deploy.yml names the same address (tools/ci/hubCatalogue.test.mjs). */
+export const HUB_DIR = 'hub/v2'
 
 const PREVIEW_KEYS = ['ears_type', 'priority', 'status', 'characteristic', 'trigger'] as const
 
@@ -244,10 +252,4 @@ export function summarize(doc: HubRadicalDoc, file: string = conceptFile(doc.hub
     preview,
     searchText: searchTextOf(doc.nodes),
   }
-}
-
-/** Legacy single-file catalogue (`hub-data.json`) — still emitted so older
- *  desktop builds keep working. */
-export function toLegacyCatalogue(docs: HubRadicalDoc[]): HubConcept[] {
-  return docs.map(docToConcept)
 }

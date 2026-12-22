@@ -1,6 +1,6 @@
 // ─── Radical Hub — embedded viewer ───────────────────────────────────────────
 //
-// The catalogue of architecture concepts (hub/index.json + one .radical file
+// The catalogue of architecture concepts (hub/v2/index.json + one .radical file
 // per concept) rendered by the real
 // studio: pick a concept on the left, explore it on the right with the same
 // Canvas / Wiki / Table views and the same node components the editor uses.

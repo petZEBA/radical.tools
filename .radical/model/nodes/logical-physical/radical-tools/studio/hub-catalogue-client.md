@@ -5,4 +5,4 @@ label: "Hub catalogue client"
 technology: "Zustand, fetch (@radical/ui)"
 ---
 
-packages/ui/src/store/hubStore.ts. Loads hub/index.json and <category>/<id>.radical from hub.radical.tools in production, falling back to the copy bundled at build time.
+packages/ui/src/store/hubStore.ts. Loads hub/v2/index.json and <category>/<id>.radical from hub.radical.tools in production, falling back to the copy bundled at build time.

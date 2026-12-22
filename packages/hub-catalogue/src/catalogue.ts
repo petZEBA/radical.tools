@@ -15,9 +15,6 @@ import { concernPackProblems, isConcernPack, type ConcernPack } from '@radical/c
 /** Absolute path of the catalogue shipped with this package. */
 export const CATALOGUE_DIR = fileURLToPath(new URL('../catalogue', import.meta.url))
 
-export const HUB_DIR = 'hub'
-export const LEGACY_FILE = 'hub-data.json'
-
 export interface CatalogueEntry {
   file: string
   doc: HubRadicalDoc

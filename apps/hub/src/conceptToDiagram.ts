@@ -1,7 +1,7 @@
 // ─── Hub concept → DiagramData ───────────────────────────────────────────────
 //
-// Turns a catalogue concept (the raw `nodes` / `relations` arrays from
-// hub-data.json) into a self-contained `DiagramData` the embedded viewer can
+// Turns a catalogue concept (the raw `nodes` / `relations` arrays of
+// its .radical file) into a self-contained `DiagramData` the embedded viewer can
 // `loadDiagram()`. Ids are kept as-is (there is no model to collide with), the
 // governance metamodel is attached so ADR / requirement / fitness-fn nodes
 // render with their full property sets, and synthetic views (wiki, table, and

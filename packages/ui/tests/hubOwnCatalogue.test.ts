@@ -33,8 +33,8 @@ describe('the catalogue a build reads', () => {
   })
 
   it("is the one beside it in the Hub, and the Hub's in Studio", async () => {
-    expect(await asked('viewer')).toEqual(['/hub/index.json'])
-    expect(await asked(undefined)).toEqual(['https://hub.radical.tools/hub/index.json'])
-    expect(await asked('viewer', true)).toEqual(['/hub/index.json', 'https://hub.radical.tools/hub/index.json'])
+    expect(await asked('viewer')).toEqual(['/hub/v2/index.json'])
+    expect(await asked(undefined)).toEqual(['https://hub.radical.tools/hub/v2/index.json'])
+    expect(await asked('viewer', true)).toEqual(['/hub/v2/index.json', 'https://hub.radical.tools/hub/v2/index.json'])
   })
 })
