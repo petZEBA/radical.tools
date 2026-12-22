@@ -22,6 +22,8 @@ test.beforeEach(async ({ page }) => {
     await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'application/json' } })
   })
 })
+// A test may end while pack files are still on their way.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }) })
 
 test('a concept added from a Hub link in Viewer reaches the model', async ({ page, studio }) => {
   // The Hub's link lands in Viewer, a perspective for looking: Add to Model

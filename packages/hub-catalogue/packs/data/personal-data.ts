@@ -51,7 +51,7 @@ const spec: PackSpec = {
       id: 'erased',
       label: 'Erased everywhere',
       rule: '0 people are still in a database, log or export 30 days after they asked to be erased, or after {{MONTHS}} months without use, except what the law says to keep.',
-      measured: 'Every night, count the people past either date who are still found in a store, and the requests older than 30 days that are still open. Keep a made-up person among the erased, so that the search itself is tried.',
+      measured: 'Every night, count the people past either date who are still found in a store, and the requests older than 30 days that are still open. Keep a made-up person among the erased, so that the search itself is tried. After a restore, erase again everyone erased since that backup: keep the list of their ids apart from it.',
       metrics: 'personal-data.overdue-erasures == 0',
       characteristic: 'security',
       trigger: 'nightly',
