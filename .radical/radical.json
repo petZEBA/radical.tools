@@ -4884,7 +4884,7 @@
       "apps/e2e/tests/site/fonts.spec.ts › home: text at once, Inter when it arrives, nothing moved, nothing from another server",
       "apps/e2e/tests/site/fonts.spec.ts › manual: text at once, Inter when it arrives, nothing moved, nothing from another server",
       "apps/e2e/tests/site/fonts.spec.ts › hub: text at once, Inter when it arrives, nothing moved, nothing from another server",
-      "packages/ui/tests/hubOwnCatalogue.test.ts › the catalogue a build reads › is the one beside it in the Hub, and the Hub's in Studio"
+      "packages/ui/tests/hubOwnCatalogue.test.ts › where the packs come from › the Hub's own site reads the catalogue beside it, and nothing else"
     ] },
     { "element": "cc5b71f4-23a2-41cb-a256-61026f2c202c", "name": "Fonts from our own address", "tests": [
       "tools/fonts.test.mjs"
@@ -5041,7 +5041,8 @@
     { "element": "e66be393-ba51-4056-a315-49d26aeaa283", "name": "A new catalogue beside the old one", "tests": [
       "tools/ci/hubCatalogue.test.mjs › The deploy writes one catalogue version › the catalogue goes to the address of this version, and nothing an older app reads is written or deleted",
       "packages/hub-catalogue/tests/address.test.ts › the catalogue's address › names a version, and a build holds the catalogue there and nowhere else",
-      "packages/ui/tests/hubOwnCatalogue.test.ts › the catalogue a build reads › is the one beside it in the Hub, and the Hub's in Studio"
+      "packages/ui/tests/hubOwnCatalogue.test.ts › where the packs come from › the Hub's own site reads the catalogue beside it, and nothing else",
+      "apps/e2e/tests/studio/hub-address.spec.ts › an address that is no Hub's is refused, naming the file, and corrected in Studio"
     ] },
     { "element": "2d386851-efef-4fb7-b596-313b8301a6f1", "name": "A company's Hub used by every tool", "tests": [
       "apps/e2e/tests/studio/hub-address.spec.ts › a company's Hub named by the repository is read once accepted, and gives the Inspector and the import its pack alone",
