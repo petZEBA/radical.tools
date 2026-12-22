@@ -2375,6 +2375,7 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
                         ))}
                       </div>
                       {q.fromDescription && <div className="forge-from-desc"><b>From your description:</b> <q className="forge-clarify-quote">{q.fromDescription}</q></div>}
+                      {q.guess && <div className="forge-from-desc forge-guess"><b>A guess, not in your description:</b> {q.guess}</div>}
                     </div>
                   )
                   const scopeQuestions = page.questions.filter((q) => q.id.startsWith(SCOPE_QUESTION_PREFIX))

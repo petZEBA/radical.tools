@@ -157,4 +157,35 @@ describe('the Hub check after a stage', () => {
     expect(restsOnDescription(description, '"shop"')).toBe(false)
     expect(restsOnDescription(description, '“one shop”, so small')).toBe(true)
   })
+
+  it('an answer about people that asks for more than the default stands as a guess; the size does not, nor one that asks for less (Personal data guessed, not quoted)', () => {
+    const description = 'Readers reserve a book online and pick it up in the shop. About 200 reservations a day, one shop.'
+    const option = (value: string) => ({ value, label: `the ${value} one`, description: value })
+    const questions: ScopeQuestion[] = [
+      { key: 'SIZE', label: 'How large?', default: 'small', options: ['small', 'team'].map(option) },
+      { key: 'USERS', label: 'Who uses it?', default: 'staff', guess: true, options: ['makers', 'staff', 'public'].map(option) },
+      { key: 'DATA', label: 'What about people?', default: 'none', guess: true, options: ['none', 'personal'].map(option) },
+    ]
+    const base = pack('concern-personal-data', 'Personal data', 'data', [{ DATA: ['personal'] }], ON_DB)
+    const packs: ConcernPack[] = [{ ...base, concern: { ...base.concern, scope: { ...base.concern.scope!, questions } } }]
+    const plan = planHubCheck(packs, nodes, none, mm, emptyHubCheckState())
+    const start = (scope: unknown[]) => {
+      const proposal = readHubProposal(JSON.stringify({ scope: scope.map((a) => ({ group: 'project', ...(a as object) })) }), packs, description)
+      return hubCheckQuestions(hubCandidates({ woken: [{ pack: packs[0], openFor: ['db'], labels: [] }], others: [] }, proposal), emptyHubCheckState(), proposal)
+    }
+    const guessed = start([
+      { key: 'SIZE', answer: 'team', because: 'the model is large' },
+      { key: 'USERS', answer: 'makers', because: 'nobody else is named' },
+      { key: 'DATA', answer: 'personal', because: 'readers\' names must be kept' },
+    ])
+    expect(guessed.slice(0, 3).map((q) => [q.defaultOption, q.guess])).toEqual([['the small one', undefined], ['the staff one', undefined], ['the personal one', 'readers\' names must be kept']])
+    expect(guessed[2].fromDescription).toBeUndefined()
+    // The pack the guess switches on is checked.
+    expect(guessed.find((q) => q.id === CONCERNS_QUESTION_ID)!.defaultOptions).toEqual(['Personal data'])
+    // Quoted, it is the description's answer; without a reason it is nothing.
+    expect(start([{ key: 'USERS', answer: 'public', because: 'Readers reserve a book online' }])[1]).toMatchObject({ defaultOption: 'the public one', fromDescription: 'Readers reserve a book online' })
+    expect(start([{ key: 'DATA', answer: 'personal' }])[2].defaultOption).toBe('the none one')
+    // The AI is told which questions take a guess, in Studio and over MCP.
+    for (const mode of ['json', 'ask'] as const) expect(buildHubCheckPrompt(description, 'Mockups', { ...plan, others: packs }, emptyHubCheckState(), '', mode)).toContain('USERS and DATA: answer for everyone it concerns')
+  })
 })

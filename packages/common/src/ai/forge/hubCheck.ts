@@ -100,10 +100,17 @@ export const packInScope = (pack: ConcernPack, scope: Record<string, ScopeAnswer
 
 /** A scope answer or a pack the AI proposed. */
 export interface HubProposal {
-  scope: Array<{ group: string; key: string; answer: string; because?: string }>
+  scope: Array<{ group: string; key: string; answer: string; because?: string; guess?: string }>
   packs: Array<{ id: string; because: string }>
   /** Answers to the woken packs' own questions the description settles. */
   answers: ConcernProposal[]
+}
+
+/** How to answer the questions a wrong default of which would leave people
+ *  without protection (ScopeQuestion.guess); none when none is asked. */
+const guessLines = (questions: ScopeQuestion[], said: string): string[] => {
+  const keys = questions.filter((q) => q.guess).map((q) => q.key)
+  return keys.length ? [`${keys.join(' and ')}: answer for everyone it concerns, the widest group and the most sensitive data, not only for those it mentions most. When the description implies more than the default without saying it, give that answer with ${said}: it is shown as a guess.`] : []
 }
 
 const packLine = (p: ConcernPack): string => `- ${p.id} | ${p.name} (${CONCERN_GROUPS.find((g) => g.id === p.concern.group)?.label ?? p.concern.group}): ${p.description}`
@@ -142,12 +149,14 @@ export function buildHubCheckPrompt(
       'Answer with JSON only: {"scope": [{"group": group id, "key": question key, "answer": value, "because": the words of the description it rests on, quoted as written}], "packs": [{"id": pack id, "because": why this system needs it, quoting the description or naming the elements}], "answers": [{"pack": pack id, "key": question key, "answer": option value, or for a question without options the words themselves, "because": the words of the description, quoted}]}.',
       'answers: only the raised packs\' questions the description clearly settles; the rest take their defaults. A question without a default is the person\'s own choice: answer it only with what the description says, never with a proposal of yours.',
       'scope: answer every question above the description settles or plainly implies, "because" quoting its words exactly as written; leave out one it says nothing about (its default is taken). The model\'s size or contents are no evidence: an answer whose "because" quotes no words of the description is dropped and the default stands.',
+      ...guessLines(ask.flatMap((g) => g.questions), 'the reason in your own words'),
       'packs: only those of the other packs this system plainly needs that the next stages will build on (who signs in before the containers are drawn, personal data before the stores); none when nothing calls for one.',
     )
   } else {
     lines.push(
       '',
       'Ask the user the questions of the project profile above in one message, proposing for each the answer the description settles (quoting its words) and the default where it says nothing; the model\'s size or contents are no evidence for an answer. Then propose, from the other packs, those this system plainly needs that the next stages will build on, each with its reason.',
+      ...guessLines(ask.flatMap((g) => g.questions), 'your reason, said to be your guess'),
       'Call forge_hub_check again with scope (the profile\'s answers the user accepted: { project: { KEY: value } }) and propose (the ids of the packs the user agreed to): it says which packs the profile switches on, for the user to confirm; then forge_hub_check with apply: true brings them in.',
     )
   }
@@ -168,7 +177,11 @@ export function restsOnDescription(description: string, because: unknown): boole
  *  only when it rests on the description's words (restsOnDescription), and is
  *  dropped otherwise, the default standing: the AI once answered that "a
  *  team" builds a one-shop system because the model had grown to 112
- *  elements, and that answer brought in nine packs (live run 6, 2026-11-29). */
+ *  elements, and that answer brought in nine packs (live run 6, 2026-11-29).
+ *  A question marked `guess` (who uses it, what it keeps about people) also
+ *  takes an answer that asks for more than its default, as a guess: dropped,
+ *  a shop that keeps its customers' names had no Personal data (live run of
+ *  2026-12-22). */
 export function readHubProposal(text: string, packs: ConcernPack[], description?: string): HubProposal {
   const [from, to] = [text.indexOf('{'), text.lastIndexOf('}')]
   if (from < 0 || to < from) return { scope: [], packs: [], answers: [] }
@@ -178,13 +191,18 @@ export function readHubProposal(text: string, packs: ConcernPack[], description?
       description === undefined || defaults.includes(answer) || restsOnDescription(description, because)
     const scopeQuestion = (group: string, key: string): ScopeQuestion | undefined =>
       packs.find((p) => p.concern?.scope?.group === group)?.concern?.scope?.questions.find((q) => q.key === key)
+    const standsAsGuess = (a: { group: string; key: string; answer: string; because?: string }): boolean => {
+      const q = scopeQuestion(a.group, a.key)
+      return description !== undefined && !!q?.guess && !!a.because?.trim() && !restsOnDescription(description, a.because)
+        && q.options.findIndex((o) => o.value === a.answer || o.label === a.answer) > q.options.findIndex((o) => o.value === q.default)
+    }
     // A default kept without the description's words keeps no "because":
     // the form shows a reason as the description's words only when it is.
     const quoted = <T extends { because?: string }>(a: T): T => (description === undefined || restsOnDescription(description, a.because) ? a : { ...a, because: undefined })
     const scope = (Array.isArray(raw.scope) ? raw.scope : []).filter((a): a is { group: string; key: string; answer: string; because?: string } =>
       !!a && typeof a.group === 'string' && typeof a.key === 'string' && typeof a.answer === 'string')
-      .filter((a) => { const q = scopeQuestion(a.group, a.key); return grounded(a.answer, a.because, [q?.default, q?.options.find((o) => o.value === q.default)?.label]) })
-      .map(quoted)
+      .filter((a) => { const q = scopeQuestion(a.group, a.key); return standsAsGuess(a) || grounded(a.answer, a.because, [q?.default, q?.options.find((o) => o.value === q.default)?.label]) })
+      .map((a): HubProposal['scope'][number] => (standsAsGuess(a) ? { ...a, because: undefined, guess: a.because!.trim() } : quoted(a)))
     const ids = new Set(packs.map((p) => p.id))
     const proposed = (Array.isArray(raw.packs) ? raw.packs : []).filter((p): p is { id: string; because: string } =>
       !!p && typeof p.id === 'string' && ids.has(p.id)).map((p) => ({ id: p.id, because: typeof p.because === 'string' ? p.because : '' }))
@@ -227,6 +245,7 @@ export function hubScopeQuestions(candidates: HubCandidate[], state: HubCheckSta
       options: q.options.map((o) => o.label),
       defaultOption: (proposed ?? q.options.find((o) => o.value === q.default))!.label,
       ...(proposed && answer!.because?.trim() ? { fromDescription: answer!.because.trim() } : {}),
+      ...(proposed && answer!.guess ? { guess: answer!.guess } : {}),
     }
   }))
 }

@@ -19,15 +19,15 @@ export const PROFILE: ScopeQuestion[] = [
     ],
   },
   {
-    key: 'USERS', title: 'Users', label: 'Who uses it?', default: 'staff',
+    key: 'USERS', title: 'Users', label: 'Who uses it?', default: 'staff', guess: true,
     options: [
       { value: 'makers', label: 'only the people who build it', description: 'Nobody else signs in or depends on it.', says: 'only its makers use it' },
-      { value: 'staff', label: 'people in the organisation', description: 'Staff use it, from inside or signed in.', says: 'staff use it', orMore: 'anyone but its makers uses it' },
-      { value: 'public', label: 'customers or anyone', description: 'People from outside the organisation use it.', says: 'customers use it' },
+      { value: 'staff', label: 'only people in the organisation', description: 'Staff use it, from inside or signed in, and nobody else.', says: 'staff use it', orMore: 'anyone but its makers uses it' },
+      { value: 'public', label: 'customers or anyone', description: 'Anyone from outside the organisation uses it, whether staff do too or not.', says: 'customers use it' },
     ],
   },
   {
-    key: 'DATA', title: 'Data about people', label: 'What does it keep about people?', default: 'none',
+    key: 'DATA', title: 'Data about people', label: 'What does it keep about people?', default: 'none', guess: true,
     options: [
       { value: 'none', label: 'nothing', description: 'At most the names its own staff sign in with.', says: 'it keeps nothing about people' },
       { value: 'personal', label: 'ordinary personal data', description: 'Names, addresses, phone numbers, orders.', says: 'it keeps personal data', orMore: 'it keeps data about people' },

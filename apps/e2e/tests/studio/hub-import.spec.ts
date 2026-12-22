@@ -536,7 +536,7 @@ test('the import dialog asks the project profile once, keeps it with the model a
 
   // The usual answers are there to be kept as they are; kept, they fold to one line.
   await profile().getByRole('button', { name: 'Keep these answers' }).click()
-  await expect(profile()).toContainText('Size: one or two people · Users: people in the organisation')
+  await expect(profile()).toContainText('Size: one or two people · Users: only people in the organisation')
   await expect(profile().locator('fieldset')).toHaveCount(0)
   // The packs that are off stay in the list, below, with what would switch them on.
   await expect(section('On for this project')).toBeVisible()

@@ -508,7 +508,7 @@ test('the Hub check before C4 brings in a pack the AI proposes, with its answers
     { task: /derive the C4/, calls: bookshopC4 },
   ], {
     hub: (prompt) => prompt.includes('finished the \\"Mockups\\" stage') ? {
-      scope: [{ group: 'project', key: 'USERS', answer: 'public', because: 'Readers browse the catalogue' }, { group: 'project', key: 'DATA', answer: 'personal', because: 'an account in our shop' }],
+      scope: [{ group: 'project', key: 'USERS', answer: 'public', because: 'Readers browse the catalogue' }, { group: 'project', key: 'DATA', answer: 'personal', because: 'a reservation needs a name' }],
       packs: [{ id: 'concern-authentication', because: 'readers reserve books, so who they are must be known' }],
       answers: [{ pack: 'concern-authentication', key: 'SIGN_IN', answer: 'own', because: 'an account in our shop' }],
     } : {},
@@ -537,6 +537,11 @@ test('the Hub check before C4 brings in a pack the AI proposes, with its answers
   const users = hub.locator('.forge-clarify-q', { hasText: 'Who uses it?' })
   await expect(users.getByLabel('customers or anyone')).toBeChecked()
   await expect(users.locator('.forge-clarify-quote')).toHaveText('Readers browse the catalogue')
+  // What it keeps about people, which the description implies and does not say: the AI's guess, shown as one.
+  const data = hub.locator('.forge-clarify-q', { hasText: 'What does it keep about people?' })
+  await expect(data.getByLabel('ordinary personal data')).toBeChecked()
+  await expect(data.locator('.forge-guess')).toHaveText('A guess, not in your description: a reservation needs a name')
+  await expect(data.locator('.forge-clarify-quote')).toHaveCount(0)
   await expect(auth.getByRole('checkbox')).toBeChecked()
   // A click on a pack's chip toggles it and moves nothing else: the page does not scroll away from Studio.
   await auth.locator('.forge-chip').click()

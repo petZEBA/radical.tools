@@ -4983,6 +4983,9 @@
     ] },
     { "element": "0b7ee18e-11a6-4700-98fd-4f97ed1868ad", "name": "Every variant kept off the page", "tests": [
       "apps/e2e/tests/hub/hub.spec.ts › the page of a pack shows one set of answers, never every variant at once (Every variant kept off the page)"
+    ] },
+    { "element": "d61dc306-d8d6-402f-8996-b2bc8320dbf1", "name": "Personal data guessed, not quoted", "tests": [
+      "packages/common/tests/forgeHubCheck.test.ts › the Hub check after a stage › an answer about people that asks for more than the default stands as a guess; the size does not, nor one that asks for less (Personal data guessed, not quoted)"
     ] }
   ]
 }

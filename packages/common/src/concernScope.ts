@@ -30,6 +30,10 @@ export interface ScopeQuestion {
   default: string
   /** Why the group asks it, for the person and the AI. */
   hint?: string
+  /** A wrong default would leave people without the protection they need: an
+   *  answer after the default in the list stands in Radical Forge as the AI's
+   *  guess when it quotes no words of the description. */
+  guess?: boolean
 }
 
 /** A condition on the profile's answers: every key named must have one of the

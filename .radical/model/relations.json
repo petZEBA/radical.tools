@@ -3620,6 +3620,13 @@
     "targetId": "13268d7a-04d2-4293-817b-54193099f408"
   },
   {
+    "id": "1dc16a02-6fc9-4548-a0ad-28b122081039",
+    "quote": "there an answer that asks for more than the default stands without a quote, shown as a guess",
+    "relationType": "derives",
+    "sourceId": "6b345f2c-f84d-4130-934d-e24e93e0a6df",
+    "targetId": "47934057-f7af-4796-8091-478da5cdd2fe"
+  },
+  {
     "id": "1dcd50dd-6204-4475-b791-d2ac111e2a27",
     "relationType": "traces-to",
     "sourceId": "90603286-f10e-4995-8d52-a18330665741",
@@ -6357,6 +6364,12 @@
     "relationType": "transition",
     "sourceId": "eec58f63-e7a7-4883-bb80-6b50eff34a2a",
     "targetId": "8a0f9acb-2cb8-4383-b5fa-584026da9922"
+  },
+  {
+    "id": "34af0932-0659-45f3-a43d-0599c447d5a0",
+    "relationType": "traces-to",
+    "sourceId": "6b345f2c-f84d-4130-934d-e24e93e0a6df",
+    "targetId": "7b20fe4b-20f7-46bd-a55c-2e3e6adcd968"
   },
   {
     "id": "34d77978-04e8-4920-b157-ea45815039ca",
@@ -15489,6 +15502,12 @@
     "relationType": "satisfies",
     "sourceId": "fc8ca3f9-74c2-42df-ab7c-3a11fcbf2e8b",
     "targetId": "69f91d0f-63bc-4f76-8374-e65912b792f2"
+  },
+  {
+    "id": "7c82a0ce-f88a-46da-a8c0-aa6117576d08",
+    "relationType": "satisfies",
+    "sourceId": "ff9c535a-4924-4b30-b055-0a329c542dea",
+    "targetId": "6b345f2c-f84d-4130-934d-e24e93e0a6df"
   },
   {
     "id": "7cadc7ff-f852-43c1-a271-db6d739abff7",
@@ -26110,6 +26129,12 @@
     "targetId": "7e46e612-a47d-493b-ad85-989e27a80379"
   },
   {
+    "id": "d283de47-7f9a-43ae-ad4c-e7eeed250063",
+    "relationType": "satisfies",
+    "sourceId": "8976767a-65f3-4b1e-b5c3-db5d61409d0f",
+    "targetId": "6b345f2c-f84d-4130-934d-e24e93e0a6df"
+  },
+  {
     "id": "d28d8b75-eb14-45bb-b2fa-9c31cafab08a",
     "quote": "improve the quality of reverse engineering, from new technologies and old ones alike",
     "relationType": "derives",
@@ -28479,6 +28504,13 @@
     "targetId": "62993f8e-93a7-4b61-8a98-e7a661c8a07d"
   },
   {
+    "id": "e5c04d6c-9e59-43ba-bd77-47f71f48a002",
+    "label": "reads the packs' rules for the judging model from",
+    "relationType": "interacts",
+    "sourceId": "fc8ca3f9-74c2-42df-ab7c-3a11fcbf2e8b",
+    "targetId": "6a9e1c2b-cb04-4d65-93d7-758ba97867ea"
+  },
+  {
     "id": "e5cdda7d-1f77-4fd3-b5f2-ec7c9b1848e9",
     "relationType": "constrains",
     "sourceId": "89100b5b-964b-42b7-ac74-f20a84cee6cc",
@@ -28977,6 +29009,12 @@
     "relationType": "satisfies",
     "sourceId": "ff9c535a-4924-4b30-b055-0a329c542dea",
     "targetId": "de0350a3-84b0-48d4-b255-0718049b181e"
+  },
+  {
+    "id": "ea007c48-d938-4c3e-b757-6f0fd8af480c",
+    "relationType": "verifies",
+    "sourceId": "d61dc306-d8d6-402f-8996-b2bc8320dbf1",
+    "targetId": "6b345f2c-f84d-4130-934d-e24e93e0a6df"
   },
   {
     "id": "ea0e5d73-57a4-4d1d-b0e8-57e0ef042a4b",
