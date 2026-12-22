@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The project profile.** Five questions about the project (its size, who uses it, what it keeps about people, whether anyone outside calls its API, how soon it must be back when it stops) say which of the Hub's packs it needs. Asked once, in Studio's Hub dialog, by Radical Forge or over MCP (`set_project_profile`), the answers are kept as `profile` in the model's `check.json`. `radical check`, the Inspector and `get_issues` then report an undecided concern only for a pack that is on. A model without a profile is checked as before.
+- Each pack says for which projects it is on, on the Hub and in Studio's dialog, where the packs that are off stay in the list with the answer that would switch them on.
+- On the Hub, a pack lists the standards and references it rests on, a question that asks for a number or a text is answered beside the pack like the others, and the search finds a pack by the words people use for it (login, GDPR, rollback).
+
+- **Technology stack, a pack with empty places.** The team writes what the frontend, the backend, the database, the communication and the infrastructure are built on, anything else, and why; the Hub proposes no technology. While a place other than *Other* is empty, the decision comes in as proposed, on the Hub, in Studio, in Radical Forge and over MCP, and `radical check` goes on asking for it. Its two rules: nothing in use that the decision does not name, and no version its maker has stopped supporting.
+
+### Fixed
+- An open pack fits a phone's screen on the Hub: the close button was off the screen and the text a narrow strip.
+
+### Changed
+- **The Hub holds best practices only.** 20 packs in five groups (Code & Delivery, Security, Data, Operations, API & Interface) take the place of the packs in nine. A pack is now one decision and at most three rules, a fitness function each, with at most two questions, and is read in a minute. It says what to measure; how is up to the project. It brings no need, requirements, scenarios or code snippets any more. **New imports only: what a model already imported stays as it is**, and a decision marked with the concern of an older pack still counts for the one that took its place.
+- **A Hub rule says what number has to come out.** A rule that counts something brings its condition (`modules.cycles == 0`, `backup.age <= 24 h`, or `<= baseline` where old violations may stay), under a metric name that means the same in every pack; the repository brings the script that measures it. A rule kept by a person brings `review(…) passed`, and one about behaviour waits for the team's test. `forge_import_hub_concept` lists what is left to measure, to test and to review.
+- The Hub's CI/CD practice names the checks a pipeline runs on every pull request: build, tests, linter, static code analysis, dependency check, secret scan and radical check, and a scan of container images and infrastructure code where there are any. How strict each one is, its own practice decides.
+- Forge's Hub check asks the project profile where it asked each group's questions, and records as not needed only the packs that are on and left out.
+
 ## [0.7.2] - 2026-12-21
 
 ### Fixed

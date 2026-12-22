@@ -114,5 +114,12 @@
     "tests-bound": {
       "min": 100
     }
+  },
+  "profile": {
+    "SIZE": "small",
+    "USERS": "public",
+    "DATA": "none",
+    "API": "no",
+    "DOWNTIME": "day"
   }
 }

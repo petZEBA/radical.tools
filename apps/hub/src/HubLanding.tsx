@@ -59,22 +59,22 @@ export function HubLanding({
           <span className="hub-eyebrow-sep">/</span>
           <span>curated</span>
           <span className="hub-eyebrow-sep">/</span>
-          <span>{loading ? '…' : concepts.length} concern packs</span>
+          <span>{loading ? '…' : concepts.length} best practices</span>
         </div>
         <h1 className="hub-hero-title">
-          Decisions every system needs,<br /><span className="accent">settled in a few answers.</span>
+          Best practices for your system,<br /><span className="accent">only those it needs.</span>
         </h1>
         <p className="hub-hero-sub">
-          A pack covers one concern, such as authentication, personal data, secrets or backups. You answer a few
-          questions and the pack adds the requirements, the decision, the fitness functions and the scenarios
-          that fit your answers. Import packs into your model in Radical Studio, or let Radical Forge or an AI
-          agent ask the questions while it models the system. <code>radical check</code> and the Inspector
-          list the concerns your model has not decided yet.
+          A pack is one practice, such as secrets, backups or tests before a merge: a decision and up to three
+          rules that check it. Five answers about the project say which packs it needs: a prototype gets a few,
+          a large system with sensitive data all of them. Add packs to your model in Radical Studio, or let
+          Radical Forge or an AI agent ask you while it models the system. <code>radical check</code> and the
+          Inspector list the practices your model has not decided yet.
         </p>
         <form className="hub-hero-search" onSubmit={submitSearch} role="search">
           <input
             type="search"
-            placeholder="Search — sign-in, GDPR, retries, secrets…"
+            placeholder="Search — sign-in, GDPR, backups, secrets…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search concern packs"

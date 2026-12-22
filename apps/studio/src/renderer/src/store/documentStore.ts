@@ -257,6 +257,9 @@ export interface DocumentMeta {
    *  forgot it: the Welcome screen then listed an "Untitled" model the user
    *  never made, and the Setup wizard took the visit for a returning one. */
   seeded?: boolean
+  /** The project profile (the Hub's five answers) of a model with no
+   *  check.json to keep it in: one in the browser or in a single file. */
+  profile?: Record<string, string>
 }
 
 /** The models listed and counted as the user's, wherever models are (the
@@ -1051,6 +1054,9 @@ export interface DocumentsAPI {
   /** Writes check.json beside an md-folder model; throws when the document
    *  is no folder or its folder cannot be written. */
   writeCheckConfig(id: string, content: string): Promise<void>
+  /** Keeps the project profile in the documents' index, for a model that has
+   *  no check.json. */
+  keepProfile(id: string, profile: Record<string, string>): void
   /** Whether Studio can write the repository's .radical/radical.json of a
    *  folder model (the desktop, or a browser folder opened by its repository). */
   canWriteRepositoryFile(id: string): Promise<boolean>
@@ -1746,6 +1752,15 @@ export const documents: DocumentsAPI = {
     const handle = await loadHandle(id)
     // A model opened by its repository reads the repository's files too.
     return handle ? readCheckFilesFromHandle(handle, await loadHandle(repositoryKey(id)).catch(() => null)) : null
+  },
+
+  keepProfile(id, profile) {
+    const idx = readIndex()
+    const meta = idx.docs.find((d) => d.id === id)
+    if (!meta) return
+    meta.profile = profile
+    writeIndex(idx)
+    notify()
   },
 
   async canWriteRepositoryFile(id) {

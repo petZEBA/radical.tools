@@ -388,6 +388,22 @@ both full runs: the poll now asks again when a box is missing instead of failing
   AI call after the answers that asks back only about what it does not understand or what contradicts, at most two
   rounds, before the stage is generated.
 
+### Dogfooding (2026-12-22): the Hub rewritten as best practices
+
+The packs had grown until nobody read them, each limit of their standard being a lower one. Now a pack is one decision and at
+most three rules, and a project profile switches packs on (ADR *The Hub holds best practices, switched on by a project
+profile*). The first check of a small product is shorter for it: our own model has 7 open concerns with a profile.
+
+Tried on a clone of usememos/memos: a script of ten lines measures *Module boundaries*, and an import past the store's API
+turned `radical check` red. The import did not say where a script is registered nor what it writes; now it does. Still open:
+
+- **The sample's packs are the old ones.** The Fintech sample shows eight packs as they were imported before, with their needs
+  and requirements. Their decisions still count, but the sample no longer shows what an import brings today.
+- **`radical setup` does not ask the profile.** A new model gets the strict gate and no profile until someone opens the Hub
+  dialog, runs Forge or has an agent call `set_project_profile`.
+- **Renaming a test means finding its bindings by hand.** `set_verification` replaces one test by another for one element; a
+  title several elements are bound to takes a call for each.
+
 ### Dogfooding (2026-12-20): a harness for a Go repository
 
 Setup, Assay, three decisions with sensors and an agent's fix, on a clone of
@@ -397,9 +413,6 @@ reported by package were not found; that is fixed. Open:
 - **A failed metric does not say what is wrong.** `schema.drift == 0 does not
   hold (1 from schema)`: the name of the missing column is only in the
   sensor's log, kept with `--log`. The message could name that log.
-- **The first check of a small product is long.** 56 open concerns, among them
-  EU DORA and tenant isolation for a note-taking app, before the first
-  decision; `--adopt` takes them as the baseline.
 - **Other runners that report no file** (pytest's and Maven's JUnit name a
   module or a class) are still matched by path only.
 - **Assay on Go**: no pending tests (a Go unit has no test framework), no

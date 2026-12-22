@@ -5,10 +5,15 @@ import { designerEditModel, editAsDesigner } from '@radical/ui/store/designerEdi
 import { useInspectorNav } from '../navigation'
 import { editsModel, useDiagramStore } from '@radical/ui/store/diagramStore'
 import { useDialogFocus } from './dialogKeys'
-import { bindProblem, bindSuggestions, CONCERN_GROUPS, isConcernPack, metamodelProblem, type BindSuggestion } from '@radical/common/concerns'
+import { conceptMatches } from '@radical/common/hubFormat'
+import { bindProblem, bindSuggestions, CONCERN_GROUPS, isConcernPack, metamodelProblem, packIsOn, type BindSuggestion } from '@radical/common/concerns'
+import type { ScopeAnswers } from '@radical/common/concernScope'
 import { categoryTheme, hubGroupOf } from '@radical/ui/types/hubTheme'
 import { NODE_COLORS, NODE_FG, TYPE_ICON_PATHS } from '@radical/common/c4'
 import { ConcernWizard } from './ConcernWizard'
+import { HubPackRow } from './HubPackRow'
+import { ProjectProfile } from './ProjectProfile'
+import { saveProjectProfile, useProjectProfile } from '../persistence/inspector'
 import { importConcernPackIntoDiagram } from '../hub/importConcept'
 import { keysOnTop } from '@radical/ui/components/keysHere'
 
@@ -71,12 +76,11 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo }: Props)
   // How many packs each group holds for the search typed (the side list's
   // counts): the store's search, every group.
   const groupCounts = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim()
     const idSet = preselectedIds?.length ? new Set(preselectedIds) : null
     const counts: Record<string, number> = { all: 0 }
     for (const c of useHubStore.getState().concepts) {
       if (idSet && !idSet.has(c.id)) continue
-      if (q && !`${c.name} ${c.description} ${c.tags.join(' ')}`.toLowerCase().includes(q)) continue
+      if (!conceptMatches(c, searchQuery)) continue
       counts.all++
       const g = hubGroupOf(c)
       counts[g] = (counts[g] ?? 0) + 1
@@ -108,6 +112,17 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo }: Props)
 
   // Concept ids whose .radical file is being fetched ("Add to Model" in flight).
   const [fetchingIds, setFetchingIds] = useState<Set<string>>(new Set())
+
+  // The project profile: what switches each pack on or off. A Hub link names
+  // its packs itself, so it asks nothing.
+  const profile = useProjectProfile()
+  const questions = useMemo(() => allConcepts.find((c) => c.concern?.scope)?.concern?.scope?.questions ?? [], [allConcepts])
+  const asksProfile = !preselectedIds?.length && questions.length > 0
+  const saveProfile = useCallback((next: ScopeAnswers) => {
+    saveProjectProfile(next).catch((error: unknown) => {
+      useDiagramStore.getState().pushNotification(`The project profile could not be saved: ${(error as Error).message}`, 'error')
+    })
+  }, [])
 
   const activeMetamodelId = useDiagramStore((s) => s.metamodel?.id)
   const metamodel       = useDiagramStore((s) => s.metamodel)
@@ -190,6 +205,13 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo }: Props)
   const group = CONCERN_GROUPS.find((g) => g.id === activeCategory)
   const preselected = !!preselectedIds?.length
   const addedCount = concepts.filter((c) => importedIds.has(c.id)).length
+  const on = concepts.filter((c) => !isConcernPack(c) || packIsOn(c, profile))
+  const sections = asksProfile && profile
+    ? [
+        { id: 'on', title: 'On for this project', packs: on },
+        { id: 'off', title: 'Off for this project', packs: concepts.filter((c) => !on.includes(c)) },
+      ].filter((s) => s.packs.length)
+    : [{ id: 'all', title: '', packs: concepts }]
 
   return createPortal(
     <div
@@ -260,7 +282,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo }: Props)
             </div>
             <h2 className="nw-heading">{group ? group.label : 'All concern packs'}</h2>
             <p className="nw-help">
-              {group ? group.description : 'Each pack asks a few questions, then adds a decision with the requirements, scenarios and fitness functions that hold it.'}
+              {group ? group.description : 'Each pack is one best practice: a decision, and a fitness function for each of its rules.'}
             </p>
             <button type="button" className="nw-close" aria-label="Close" title="Close (Esc)" onClick={onClose}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -282,56 +304,29 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo }: Props)
           </header>
 
           <div className="nw-body hi-body">
+            {asksProfile && <ProjectProfile questions={questions} profile={profile} onSave={saveProfile} />}
             {loading && <div className="nw-empty">Loading the Hub…</div>}
             {error && <div className="nw-empty hi-error">{error}</div>}
             {!loading && !error && concepts.length === 0 && (
               <div className="nw-empty">No concern pack matches{searchQuery.trim() ? ` “${searchQuery.trim()}”` : ''}{group ? ` in ${group.label}` : ''}.</div>
             )}
 
-            {concepts.length > 0 && (
-              <ul className="hi-list">
-                {concepts.map((c) => {
-                  const metamodelMismatch =
-                    c.requiredMetamodel && activeMetamodelId && c.requiredMetamodel !== activeMetamodelId
-                  const alreadyImported = importedIds.has(c.id)
-                  const fetching = fetchingIds.has(c.id)
-                  const theme = categoryTheme(hubGroupOf(c))
-                  const asks = (c.templateParams ?? []).filter((p) => p.options?.length).map((p) => p.title ?? p.label)
-                  return (
-                    <li key={c.id} className={`hi-pack${alreadyImported ? ' done' : ''}`}>
-                      <div className="hi-pack-text">
-                        <h4 className="hi-pack-name">{c.name}</h4>
-                        <p className="hi-pack-desc">{c.description}</p>
-                        <div className="hi-pack-meta">
-                          <span className="hi-pack-group" style={{ color: theme.color }}>
-                            <span className="hi-dot" style={{ background: theme.color }} aria-hidden="true" />
-                            {theme.label}
-                          </span>
-                          {asks.length > 0 && <span title={asks.join(' · ')}>Asks: {asks.join(' · ')}</span>}
-                          {metamodelMismatch && (
-                            <span className="hi-warn" title={`Made for the metamodel ${c.requiredMetamodel}`}>Other metamodel</span>
-                          )}
-                        </div>
-                      </div>
-                      {alreadyImported
-                        ? <span className="hi-added">
-                            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                            Added
-                          </span>
-                        : <button
-                            type="button"
-                            className="nw-btn hi-add"
-                            disabled={fetching}
-                            onClick={() => void handleImportClick(c)}
-                          >
-                            {fetching ? 'Loading…' : 'Add to Model'}
-                          </button>
-                      }
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            {concepts.length > 0 && sections.map((s) => (
+                <section key={s.id} className="hi-section" aria-label={s.title || undefined}>
+                  {s.title && <h3 className="hi-section-head">{s.title} <span>{s.packs.length}</span></h3>}
+                  <ul className="hi-list">{s.packs.map((c) => (
+                    <HubPackRow
+                      key={c.id}
+                      pack={c}
+                      profile={asksProfile ? profile : undefined}
+                      metamodelId={activeMetamodelId}
+                      imported={importedIds.has(c.id)}
+                      fetching={fetchingIds.has(c.id)}
+                      onAdd={() => void handleImportClick(c)}
+                    />
+                  ))}</ul>
+                </section>
+            ))}
           </div>
         </section>
 

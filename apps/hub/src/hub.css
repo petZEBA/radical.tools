@@ -398,6 +398,9 @@
 }
 .hub-card.active .hub-card-desc { -webkit-line-clamp: unset; }
 
+.hub-card-when { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--text-secondary); }
+.hub-card-when span { color: var(--text-muted); }
+
 .hub-card-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .hub-badge {
   display: inline-flex; align-items: center; gap: 4px;
@@ -744,3 +747,53 @@
 .hub-answers-last { color: var(--success); }
 .hub-answers-actions { display: flex; gap: 12px; }
 .hub-answers-actions .hub-link.active { color: var(--text-primary); font-weight: 600; }
+
+.hub-answers-typed { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 6px 6px 0; }
+.hub-answers-typed span { font-size: 12px; font-weight: 600; color: var(--text-primary); line-height: 1.35; }
+.hub-answers-typed small { font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
+.hub-answers-typed input {
+  width: 100%; height: 30px; padding: 0 9px;
+  border-radius: var(--radius-md); border: 1px solid var(--border-color);
+  background: var(--bg-input, var(--bg-app)); color: var(--text-primary);
+  font: inherit; font-size: 12px;
+}
+.hub-answers-typed input[type="number"] { width: 110px; }
+.hub-answers-sources { margin: 8px 6px 0; padding-top: 12px; border-top: 1px solid var(--border-color); }
+.hub-answers-sources ul { list-style: none; margin: 6px 0 0; padding: 0; }
+/* Each at least 24 px high to hit (WCAG 2.5.8). */
+.hub-answers-sources li { font-size: 12px; line-height: 1.4; }
+.hub-answers-sources a { display: block; min-height: 24px; padding: 4px 0; color: var(--accent); text-decoration: none; }
+.hub-answers-sources a:hover { text-decoration: underline; }
+
+/* ═══ An open pack on a phone ═════════════════════════════════════
+   The whole screen; the answers above the pack, not beside it; the wiki
+   without its page list, whose pages its texts link to. */
+@media (max-width: 720px) {
+  .hub-concept-overlay { padding: 0; }
+  .hub-concept-panel { border-radius: 0; border: 0; }
+  .hub-concept-panel, .hub-concept-panel.has-answers {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "toolbar" "canvas";
+  }
+  .hub-concept-panel.has-answers {
+    grid-template-rows: auto minmax(0, 32%) minmax(0, 1fr);
+    grid-template-areas: "toolbar" "answers" "canvas";
+  }
+  .hub-concept-panel > .hub-toolbar { flex-wrap: wrap; height: auto; min-height: 48px; padding: 8px 10px; gap: 8px; }
+  .hub-toolbar .hub-toolbar-cat, .hub-toolbar .toolbar-sep { display: none; }
+  .hub-toolbar-title { max-width: none; flex: 1 0 55%; }
+  .hub-toolbar .hub-concept-close { order: -1; margin-left: auto; }
+  .hub-toolbar .hub-toolbar-title { order: -2; }
+  .hub-answers { border-right: 0; border-bottom: 1px solid var(--border-color); }
+  .hub-answers-head { padding: 10px 16px 2px; }
+  .hub-answers-sub { display: none; }
+  .hub-answers-foot { flex-direction: row; align-items: center; flex-wrap: wrap; padding: 6px 16px; }
+  .hub-answers-actions { margin-left: auto; }
+  .hub-concept-panel .wiki-nav { display: none; }
+  .hub-concept-panel .wiki-page { min-width: 0; }
+  .hub-concept-panel .wiki-tool { display: inline-flex; align-items: center; min-height: 24px; }
+  /* The name under its type, whole. */
+  .hub-concept-panel .tv-chain-cell { flex-wrap: wrap; white-space: normal; padding: 6px; }
+  .hub-concept-panel .tv-group-toggle-space { display: none; }
+}

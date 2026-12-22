@@ -183,7 +183,7 @@ export const HUB_STATES: State[] = [
     open: async (page) => { await expect(page.getByText('Authentication', { exact: true })).toBeVisible() } },
   { front: 'apps/hub', name: 'Hub: search', url: `${HUB}/#/browse`,
     open: async (page) => {
-      await page.getByPlaceholder('Search concepts…').fill('backup')
+      await page.getByPlaceholder('Search packs…').fill('backup')
       await expect(page.getByText('Backup and recovery', { exact: true })).toBeVisible()
     } },
   { front: 'apps/hub', name: 'Hub: pack wiki', url: `${HUB}/#/c/concern-authentication/v/wiki`,

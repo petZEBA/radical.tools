@@ -23,6 +23,7 @@ import type { TestCase } from './reports'
 import { CHECK_CONFIG_FILE } from './files'
 import type { Measurement } from './metrics'
 import type { ConcernPack } from '../concerns'
+import type { ScopeAnswers } from '../concernScope'
 
 export { currentNeedText, fragmentWords, quoteFound } from './words'
 export { CHECK_RULES, hardValues, needAnswers, needParts, quoteFragments, quoteSenseGaps, quoteValueGaps, readValues, relationsOf, verifiedHere, WORD_RULES, wordFindings, type CheckRule, type CheckSeverity, type CheckModel, type RepositoryMapping, type RuleFinding } from './rules'
@@ -85,6 +86,11 @@ export interface CheckConfig {
   /** Where radical check --from-ci finds the test reports: the names of the
    *  CI artifacts that hold them (default: every artifact of the run). */
   ci?: { artifacts?: string[] }
+  /** The project profile: the answers to the Hub's five questions about the
+   *  project, by key. Which concern packs are on (packIsOn) and so which
+   *  concerns concern-unaddressed asks for; without it, every pack whose
+   *  trigger finds something. */
+  profile?: ScopeAnswers
   /** The baselines and goals wait for the first run: radical check --adopt
    *  takes them once (ADR Strict gate for new models). */
   adopt?: boolean
@@ -343,6 +349,7 @@ function checkData(data: DiagramData, options: CheckOptions, config: CheckConfig
     ...(options.tests ? { tests: options.tests } : {}),
     ...(options.tests && options.testsReadAt ? { testsReadAt: options.testsReadAt } : {}),
     ...(options.concerns ? { concerns: options.concerns } : {}),
+    ...(config.profile ? { profile: config.profile } : {}),
     ...(options.measurements ? { measurements: options.measurements } : {}),
     ...(options.baseline ? { baseline: options.baseline } : {}),
     ...(options.trigger ? { trigger: options.trigger } : {}),
@@ -535,6 +542,9 @@ export const strictCheckConfig = (): CheckConfig => strictProfile(ALL_RULES.map(
 export const existingCodeCheckConfig = (): CheckConfig => existingCodeProfile(ALL_RULES.map((r) => r.id))
 /** check.json as radical setup, Forge, Assay and --adopt write it. */
 export const serializeCheckConfig = (config: CheckConfig): string => JSON.stringify(config, null, 2) + '\n'
+/** Whether check.json holds the project profile alone, and so no gate yet:
+ *  a new model's strict one then joins it. */
+export const onlyProfile = (config: CheckConfig): boolean => !!config.profile && Object.keys(config).every((k) => k === 'profile')
 export { compareCheckConfig, type CheckConfigChange } from './configChanges'
 
 /** A rule's severity when the config does not set it. */

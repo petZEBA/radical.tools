@@ -4856,13 +4856,32 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
 }
 .hi-group[aria-pressed="true"] .hi-group-count { color: var(--accent); }
 .hi-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
-.hi-dot.all { background: conic-gradient(#0f766e, #6d28d9, #b91c1c, #0e7490, #1d4ed8, #047857, #b45309, #4d7c0f, #475569, #0f766e); }
+.hi-dot.all { background: conic-gradient(#6d28d9, #b91c1c, #0e7490, #047857, #1d4ed8, #6d28d9); }
 
 .nw.hi .nw-help { min-height: 3.1em; }
 /* As wide as the list below it, past the room the head keeps for ✕. */
 .hi-search { max-width: none; margin: 16px -32px 0 0; }
 .hi-body { padding-top: 14px; }
 .hi-error { color: var(--danger); border-color: var(--danger); }
+.hi-profile { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; padding: 14px 16px; background: var(--hover-bg-faint); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.hi-profile p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+.hi-profile strong { color: var(--text-primary); }
+.hi-profile.folded, .hi-profile-head { flex-direction: row; display: flex; align-items: center; gap: 16px; }
+.hi-question { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.hi-question legend { float: left; width: 200px; flex-shrink: 0; padding: 0; font-size: 12.5px; color: var(--text-primary); }
+.hi-answers { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.hi-answer { position: relative; cursor: pointer; }
+.hi-answer input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.hi-answer span { display: block; padding: 4px 11px; font-size: 12px; color: var(--text-secondary); background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 999px; }
+.hi-answer:hover span { border-color: var(--border-color-strong); color: var(--text-primary); }
+.hi-answer input:checked + span { color: var(--accent); background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.45); font-weight: 600; }
+.hi-answer input:focus-visible + span { box-shadow: var(--nw-ring); }
+@media (max-width: 760px) { .hi-question { flex-direction: column; gap: 6px; } .hi-question legend { float: none; width: auto; } }
+.hi-section + .hi-section { margin-top: 22px; }
+.hi-section-head { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+.hi-section-head span { margin-left: 4px; font-weight: 500; color: var(--text-muted); }
+.hi-pack.off { background: transparent; }
+.hi-pack.off .hi-pack-name { color: var(--text-secondary); }
 .hi-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .hi-pack {
   display: flex;

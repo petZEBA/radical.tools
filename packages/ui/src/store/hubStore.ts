@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   HUB_INDEX_FILE,
+  conceptMatches,
   docToConcept,
   type HubConcept,
   type HubConceptSummary,
@@ -188,7 +189,6 @@ export const useHubStore = create<HubState>()((set, get) => ({
 
   filteredConcepts() {
     const { concepts, activeCategory, searchQuery, activeTags, activeStatuses, sortBy } = get()
-    const q = searchQuery.toLowerCase().trim()
     const filtered = concepts.filter((c) => {
       // The category filter picks a concern pack's group (or a category).
       if (activeCategory && hubGroupOf(c) !== activeCategory) return false
@@ -196,11 +196,7 @@ export const useHubStore = create<HubState>()((set, get) => ({
       // combined with everything else via AND (narrows).
       if (activeTags.size > 0 && !c.tags.some((t) => activeTags.has(t))) return false
       if (activeStatuses.size > 0 && !activeStatuses.has(c.preview.status ?? '')) return false
-      if (q) {
-        const haystack = `${c.name} ${c.description} ${c.tags.join(' ')}`.toLowerCase()
-        if (!haystack.includes(q)) return false
-      }
-      return true
+      return conceptMatches(c, searchQuery)
     })
     // One comparator per sort key (built once, not one `[...].sort()` branch
     // per key) — and connections is looked up from a map built once, not

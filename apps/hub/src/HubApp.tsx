@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import type { HubConceptSummary } from '@radical/common/hubFormat'
+import { ruleInWords } from '@radical/common/concernScope'
 import {
   Canvas,
   HUB_GROUPS,
@@ -101,7 +102,7 @@ function metaBadges(concept: HubConceptSummary): Array<{ label: string; value: s
     case 'blueprint':
       push('Elements', concept.nodeCount); push('Relations', concept.relationCount); break
     case 'concern':
-      push('Questions', concept.templateParams?.filter((p) => p.options?.length).length); push('Elements', concept.nodeCount); break
+      push('Questions', concept.templateParams?.length); push('Elements', concept.nodeCount); break
   }
   return out
 }
@@ -154,6 +155,7 @@ function ConceptCard({
         </button>
       </div>
       <p className="hub-card-desc">{concept.description}</p>
+      {concept.concern?.scope && <p className="hub-card-when"><span>{concept.concern.scope.when ? 'On with' : 'On for'}</span> {ruleInWords(concept.concern.scope)}</p>}
       {(badges.length > 0 || concept.templateParams?.length || connections > 0) ? (
         <div className="hub-card-meta">
           <span className="hub-badge hub-badge-cat">{theme.label}</span>
@@ -161,7 +163,7 @@ function ConceptCard({
             <span className="hub-badge" key={b.label}><span className="hub-badge-k">{b.label}</span>{b.value}</span>
           ))}
           {connections > 0 && (
-            <span className="hub-badge" title={`${connections} related concept${connections === 1 ? '' : 's'}`}>
+            <span className="hub-badge" title={`${connections} related pack${connections === 1 ? '' : 's'}`}>
               🔗 {connections}
             </span>
           )}
@@ -291,6 +293,8 @@ function HubAppInner(): React.ReactElement {
   const [lastChange, setLastChange] = useState<{ added: number; removed: number } | null>(null)
   const litTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const questions = useMemo(() => (concept ? packQuestions(concept) : []), [concept])
+  // Its questions and what it rests on, beside the preview.
+  const hasAside = questions.length > 0 || !!concept?.sources?.length
   const answers = useMemo(
     () => (!concept ? null : picked?.conceptId === concept.id ? picked.answers : questions.length ? defaultAnswers(concept) : null),
     [concept, picked, questions],
@@ -586,7 +590,7 @@ function HubAppInner(): React.ReactElement {
         <div className="hub-search">
           <input
             type="search"
-            placeholder="Search concepts…"
+            placeholder="Search packs…"
             value={searchQuery}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -618,20 +622,22 @@ function HubAppInner(): React.ReactElement {
           })}
         </div>
 
-        <FacetGroup
-          label="Tags"
-          items={visibleTags.map(({ tag, count }) => ({ value: tag, count }))}
-          active={activeTags}
-          onToggle={toggleTag}
-          onClear={() => setTags(new Set())}
-          extra={tagList.length > TOP_TAGS_SHOWN && (
-            <button type="button" className="hub-link hub-facet-more" onClick={() => setTagsExpanded((v) => !v)}>
-              {tagsExpanded ? 'show less' : `+${tagList.length - TOP_TAGS_SHOWN} more`}
-            </button>
-          )}
-        />
+        {tagList.length > 0 && (
+          <FacetGroup
+            label="Tags"
+            items={visibleTags.map(({ tag, count }) => ({ value: tag, count }))}
+            active={activeTags}
+            onToggle={toggleTag}
+            onClear={() => setTags(new Set())}
+            extra={tagList.length > TOP_TAGS_SHOWN && (
+              <button type="button" className="hub-link hub-facet-more" onClick={() => setTagsExpanded((v) => !v)}>
+                {tagsExpanded ? 'show less' : `+${tagList.length - TOP_TAGS_SHOWN} more`}
+              </button>
+            )}
+          />
+        )}
 
-        {statusList.length > 0 && (
+        {statusList.length > 1 && (
           <FacetGroup
             label="Status"
             items={statusList.map(({ status, count }) => ({ value: status, count }))}
@@ -643,7 +649,7 @@ function HubAppInner(): React.ReactElement {
 
         <div className="hub-list-toolbar">
           <span className="hub-list-count">
-            {list.length === concepts.length ? `${list.length} concepts` : `${list.length} of ${concepts.length}`}
+            {list.length === concepts.length ? `${list.length} ${list.length === 1 ? 'pack' : 'packs'}` : `${list.length} of ${concepts.length}`}
             {hasFacetFilters && (
               <button type="button" className="hub-link" onClick={() => { setTags(new Set()); setStatuses(new Set()) }}>reset</button>
             )}
@@ -659,9 +665,9 @@ function HubAppInner(): React.ReactElement {
         </div>
 
         <div className="hub-list">
-          {loading && <div className="hub-list-msg">Loading concepts…</div>}
+          {loading && <div className="hub-list-msg">Loading packs…</div>}
           {error && <div className="hub-list-msg hub-list-err">⚠ {error}</div>}
-          {!loading && !error && list.length === 0 && <div className="hub-list-msg">No concepts match your filters.</div>}
+          {!loading && !error && list.length === 0 && <div className="hub-list-msg">No packs match your search and filters.</div>}
           {groups.map(({ category, items }) => (
             <section className="hub-group" key={category}>
               {groups.length > 1 && (
@@ -710,12 +716,12 @@ function HubAppInner(): React.ReactElement {
       {conceptId && (
         <div className="hub-concept-overlay" onMouseDown={onBackdropMouseDown}>
           <div
-            className={`hub-concept-panel${concept && questions.length ? ' has-answers' : ''}`}
+            className={`hub-concept-panel${concept && hasAside ? ' has-answers' : ''}`}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label={concept?.name ?? summary?.name ?? 'Concept preview'}
+            aria-label={concept?.name ?? summary?.name ?? 'Pack preview'}
             ref={panelRef}
             tabIndex={-1}
           >
@@ -745,7 +751,7 @@ function HubAppInner(): React.ReactElement {
                       className="hub-view-select"
                       value={namedViewId ?? ''}
                       onChange={(e) => switchNamedView(viewKind, e.target.value || null)}
-                      title="Named views of this concept"
+                      title="Named views of this pack"
                     >
                       <option value="">All elements</option>
                       {namedViews.map((v) => (
@@ -754,7 +760,7 @@ function HubAppInner(): React.ReactElement {
                     </select>
                   )}
                   <div style={{ flex: 1 }} />
-                  <button type="button" className="toolbar-btn active" onClick={() => openInStudio([concept.id])} title="Open Radical Studio with this concept ready to import">
+                  <button type="button" className="toolbar-btn active" onClick={() => openInStudio([concept.id])} title="Open Radical Studio with this pack ready to import">
                     <IconStudio /> Add to Studio
                   </button>
                 </>
@@ -769,7 +775,7 @@ function HubAppInner(): React.ReactElement {
               </button>
             </div>
 
-            {concept && questions.length > 0 && (
+            {concept && hasAside && (
               <AnswersPanel
                 concept={concept}
                 answers={answers}
@@ -804,7 +810,7 @@ function HubAppInner(): React.ReactElement {
               <div
                 className={`hub-related${viewKind === 'wiki' ? ' hub-related-inset' : ''}`}
                 role="navigation"
-                aria-label="Related concepts"
+                aria-label="Related packs"
               >
                 <span className="hub-related-label">Related</span>
                 {related.map((r) => {

@@ -757,7 +757,7 @@ test('the Inspector asks the questions of an unaddressed concern and the import 
   // A concern nobody decided is a warning: in Debt, under its rule.
   const finding = await concernFinding(page, 'Authentication:')
   // Several packs apply to a web app people use; authentication is one.
-  await expect(finding).toContainText('Authentication: people or external systems reach these elements')
+  await expect(finding).toContainText('Authentication: people or other systems reach it')
   await expect(finding).toContainText('Storefront')
   await expect(finding).toContainText('How do people sign in?')
 
@@ -767,16 +767,11 @@ test('the Inspector asks the questions of an unaddressed concern and the import 
   await expect(wizard.getByRole('checkbox', { name: /^Storefront.*Suggested/ })).toHaveAttribute('aria-checked', 'true')
   const step = (title: string) => wizard.locator('.nw-step', { hasText: title })
   await step('Sign-in').click()
-  await wizard.getByRole('radio', { name: /^Nobody signs in/ }).click()
-  // Nobody signs in: no second factor to ask about.
-  await expect(step('Second factor')).toHaveCount(0)
-  await step('Other systems').click()
-  await wizard.getByRole('radio', { name: /^None\b/ }).click()
+  await wizard.getByRole('radio', { name: /^Our own accounts/ }).click()
   await step('Review').click()
-  // No sign-in, and no other system calling: each answer a requirement.
-  await expect(wizard.getByTestId('concern-brings')).toContainText('2 requirements')
-  await expect(wizard.getByTestId('concern-brings')).toContainText('Public by design')
-  await expect(wizard.getByTestId('concern-brings')).toContainText('No system calls it')
+  // One decision with the answer in it, and its rules.
+  await expect(wizard.getByTestId('concern-brings')).toContainText('People sign in with our own accounts')
+  await expect(wizard.getByTestId('concern-brings')).toContainText('Its 3 rules')
   await wizard.getByRole('button', { name: 'Add to model' }).click()
 
   // An edit of Designer's, made from Viewer: Studio shows Designer, still
@@ -788,7 +783,7 @@ test('the Inspector asks the questions of an unaddressed concern and the import 
 
   // Made as Designer makes it: the pack's elements and its view are saved to
   // the folder, and in Designer they are there, one Undo taking them back.
-  const decision = async (): Promise<boolean> => Object.values(await folder.files()).some((text) => text.includes('Public by design'))
+  const decision = async (): Promise<boolean> => Object.values(await folder.files()).some((text) => text.includes('People sign in with our own accounts'))
   const packView = async (): Promise<boolean> => ((await folder.files())['views.json'] ?? '').includes('Concerns')
   await expect.poll(decision, { timeout: 10_000 }).toBe(true)
   await expect.poll(packView, { timeout: 10_000 }).toBe(true)

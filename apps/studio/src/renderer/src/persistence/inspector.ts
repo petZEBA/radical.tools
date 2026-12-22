@@ -15,14 +15,15 @@ import { findingsByElement, useCardVerification } from '@radical/ui/store/verifi
 import { isReadOnlyDocument, useReadOnlyDocument } from './readOnly'
 import { create } from 'zustand'
 import { useMemo } from 'react'
-import { parseCiFetch, type CiFetch, checkModel, compareCheckConfig, defaultSeverity, strictCheckConfig, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseReviewsFile, parseTestResults, reviewMeasurements, testsRanAt, type CheckConfig, type CheckResult, type Measurement, type TestResults, withRepositorySettings, withoutRepositorySettings, type RepositoryMapping } from '@radical/common/check'
+import { parseCiFetch, type CiFetch, checkModel, compareCheckConfig, defaultSeverity, onlyProfile, strictCheckConfig, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseReviewsFile, parseTestResults, reviewMeasurements, testsRanAt, type CheckConfig, type CheckResult, type Measurement, type TestResults, withRepositorySettings, withoutRepositorySettings, type RepositoryMapping } from '@radical/common/check'
 import { forgeModelCheck, type ForgeCheck } from '@radical/common/ai/forge'
 import { REPOSITORY_FILE, parseRepositoryFile, serializeRepositoryFile, type RepositoryFile } from '@radical/common/repositoryMapping'
 import { historyMark, useDiagramStore } from '@radical/ui/store/diagramStore'
 import { loadBundledConcepts } from '@radical/ui/store/hubStore'
 import { concernPacks, type ConcernPack } from '@radical/common/concerns'
 import { samePlacesAside, sameViewsPlacesAside } from '@radical/common/model'
-import { documents, useDocumentsStore } from '../store/documentStore'
+import { documents, useDocumentsStore, type DocumentMeta } from '../store/documentStore'
+import type { ScopeAnswers } from '@radical/common/concernScope'
 import { loadingDocumentId, onDocumentLoaded } from './autosave'
 import { useBranchStore } from './branchChanges'
 import { notChecked, type NotChecked } from '../components/inspector/notChecked'
@@ -171,15 +172,49 @@ export async function saveForgeGate(): Promise<boolean> {
   const id = documents.getActiveId()
   if (!id) return false
   const files = await documents.readCheckFiles(id).catch(() => null)
-  if (!files || files.config !== null) return false
+  if (!files) return false
+  let kept: CheckConfig = {}
+  if (files.config !== null) {
+    // A project profile saved before the run is no gate: the gate joins it.
+    try { kept = parseCheckConfig(files.config) } catch { return false }
+    if (!onlyProfile(kept)) return false
+  }
   try {
-    await documents.writeCheckConfig(id, serializeCheckConfig(strictCheckConfig()))
+    await documents.writeCheckConfig(id, serializeCheckConfig({ ...strictCheckConfig(), ...kept }))
   } catch {
     // A model kept in the browser has no check.json.
     return false
   }
   if (documents.getActiveId() === id) recheck()
   return true
+}
+
+/** The active document's project profile: its check.json's, or for a model
+ *  without one, what the documents' index keeps. */
+const profileOf = (config: CheckConfig, docs: DocumentMeta[], id: string | null): ScopeAnswers | undefined =>
+  config.profile ?? docs.find((d) => d.id === id)?.profile
+export function useProjectProfile(): ScopeAnswers | undefined {
+  const config = useInspectorStore((s) => s.config)
+  return useDocumentsStore((s) => profileOf(config, s.docs, s.activeId))
+}
+
+/** Keeps the project profile with the active model and checks it again at
+ *  once: in the folder's check.json, the rest of the file as it is, or for
+ *  a model in the browser or a single file, in the documents' index. */
+export async function saveProjectProfile(profile: ScopeAnswers): Promise<void> {
+  const id = documents.getActiveId()
+  if (!id) throw new Error('No model is open.')
+  if (useDocumentsStore.getState().docs.find((d) => d.id === id)?.source === 'md') {
+    const files = await documents.readCheckFiles(id)
+    if (!files) throw new Error('The folder is not connected; open it again to save.')
+    const config: CheckConfig = { ...(files.config ? parseCheckConfig(files.config) : {}), profile }
+    const text = serializeCheckConfig(config)
+    if (text !== files.config) await documents.writeCheckConfig(id, text)
+    if (documents.getActiveId() !== id) return
+    lastConfig = text
+    useInspectorStore.setState({ config, configError: null, configText: text })
+  } else documents.keepProfile(id, profile)
+  recheck()
 }
 
 /** Saves `config` as the active document's check.json and checks the model
@@ -290,6 +325,8 @@ export async function forgeCheckNow(): Promise<ForgeCheck | null> {
   }
   await loadPacks()
   if (documents.getActiveId() !== id) return null
+  const profile = profileOf(config ?? {}, useDocumentsStore.getState().docs, id)
+  if (profile) config = { ...config, profile }
   const repository = repositoryOf()
   const baseNodes = useBranchStore.getState().base?.nodes
   return forgeModelCheck(useDiagramStore.getState().saveDiagram(), config, { concerns: packs, ...(repository ? { repository } : {}), ...(baseNodes ? { baseNodes } : {}) })
@@ -300,7 +337,9 @@ function recheck(): void {
   // Until the model and the files beside it are in, there is nothing whole
   // to show; the Inspector says it is checking.
   if (!id || filesReadFor !== id || loadingDocumentId() === id) return
-  const { results, measurements, baseline, config } = useInspectorStore.getState()
+  const { results, measurements, baseline, config: kept } = useInspectorStore.getState()
+  const profile = profileOf(kept, useDocumentsStore.getState().docs, id)
+  const config = profile ? { ...kept, profile } : kept
   // saveDiagram gives the live model also while a milestone is on screen.
   // The Hub's concern packs, for concern-unaddressed (none until loaded).
   const concerns = packs

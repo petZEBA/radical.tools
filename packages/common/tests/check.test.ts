@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHECK_RULES, FOLDER_RULES, checkModel, formatCheckGithub, formatCheckText, ratchetConfig, runCheck, type CheckConfig } from '../src/check'
+import { CHECK_RULES, FOLDER_RULES, checkModel, formatCheckGithub, formatCheckText, parseCheckConfig, ratchetConfig, runCheck, type CheckConfig } from '../src/check'
 import { serializeToMdFolderWithPaths, type FolderFiles } from '../src/formats/mdFolder'
 import { builtInC4Metamodel, builtInGovernanceMetamodel } from '../src/metamodel'
 import type { C4Node, C4Relation, DiagramData } from '../src/c4'
@@ -374,6 +374,27 @@ describe('radical check: concerns', () => {
   it('counts an accepted ADR marked with the concern on the element or what contains it, whatever it decides', () => {
     expect(concerns(decide(shop(), 'web', { decision: 'An identity provider.' }))).toEqual([])
     expect(concerns(decide(shop(), 'sys', { decision: 'Nobody signs in: everything is public.' }))).toEqual([])
+  })
+
+  it('goes by the project profile of check.json: a pack that is off is not reported, without a profile every pack is (Pack that is off is not reported)', () => {
+    const SIZE = { key: 'SIZE', label: 'How large?', default: 'small', options: [{ value: 'small', label: 'small', description: 's' }, { value: 'team', label: 'a team', description: 't' }] }
+    const forTeams: ConcernPack = { ...pack, concern: { ...pack.concern, scope: { group: 'project', questions: [SIZE], when: [{ SIZE: ['team'] }] } } }
+    const found = (profile?: Record<string, string>) => checkModel(shop(), profile ? { profile } : {}, { concerns: [forTeams] }).findings.filter((f) => f.rule === 'concern-unaddressed')
+    expect(found()).toHaveLength(1)
+    expect(found({ SIZE: 'team' })).toHaveLength(1)
+    expect(found({ SIZE: 'small' })).toEqual([])
+    // A question left out counts as its default.
+    expect(found({})).toEqual([])
+    expect(parseCheckConfig('{ "profile": { "SIZE": "team" } }').profile).toEqual({ SIZE: 'team' })
+    expect(() => parseCheckConfig('{ "profile": ["team"] }')).toThrow('"profile" is an object of answers')
+    expect(() => parseCheckConfig('{ "profile": { "SIZE": 3 } }')).toThrow('"profile" is an object of answers')
+  })
+
+  it('counts an ADR marked with the concern of an older pack this one took the place of (Older mark settles the new practice)', () => {
+    const renamed: ConcernPack = { ...pack, concern: { ...pack.concern, id: 'sign-in', formerly: ['authentication'] } }
+    const found = (data: DiagramData) => checkModel(data, {}, { concerns: [renamed] }).findings.filter((f) => f.rule === 'concern-unaddressed')
+    expect(found(shop())).toHaveLength(1)
+    expect(found(decide(shop(), 'web', {}))).toEqual([])
   })
 
   it('names a proposed ADR and ignores a superseded or deprecated one and one on another element', () => {

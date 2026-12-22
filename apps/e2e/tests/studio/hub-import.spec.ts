@@ -36,13 +36,13 @@ test('a concept added from a Hub link in Viewer reaches the model', async ({ pag
   const before = (await studio.storedDoc()).nodes.length
   await expect(page.locator('.toolbar-mode-btn.active')).toHaveText(/Viewer/)
   // The link's pack opens in its wizard by itself; at its default answers:
-  // the decisions for an identity provider and for the second factor.
+  // the decision and its three rules.
   await page.getByTestId('concern-wizard').getByRole('button', { name: 'Add to model' }).click()
-  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 20)
+  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 4)
   await expect(page.locator('.toolbar-mode-btn.active')).toHaveText(/Designer/)
-  expect(await studio.storedJson()).toContain('Users sign in through an identity provider')
+  expect(await studio.storedJson()).toContain('People sign in with an identity provider, over OpenID Connect')
   await studio.settle()
-  expect((await studio.storedDoc()).nodes.length).toBe(before + 20)
+  expect((await studio.storedDoc()).nodes.length).toBe(before + 4)
 })
 
 test('a concept added from a Hub link in Presenter reaches the model, as from Viewer', async ({ page, studio }) => {
@@ -58,10 +58,10 @@ test('a concept added from a Hub link in Presenter reaches the model, as from Vi
   await expect(page.getByRole('button', { name: /^Presentations(,|$)/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.toolbar-mode-btn.active')).toHaveText(/Viewer/)
   await page.getByTestId('concern-wizard').getByRole('button', { name: 'Add to model' }).click()
-  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 20)
+  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 4)
   await expect(page.locator('.toolbar-mode-btn.active')).toHaveText(/Designer/)
   await studio.settle()
-  expect((await studio.storedDoc()).nodes.length).toBe(before + 20)
+  expect((await studio.storedDoc()).nodes.length).toBe(before + 4)
 })
 
 test('a Hub link with no model open waits on the Welcome screen, and its import opens over the model picked', async ({ page, studio }) => {
@@ -198,27 +198,25 @@ test('a concern pack is imported with its answers and bound to the element in on
   // One question a step, the answers as cards; the review says what they bring.
   await wizard.getByRole('button', { name: 'Next' }).click()
   await expect(wizard.locator('.nw-heading')).toHaveText('How do people sign in?')
-  await wizard.getByRole('radio', { name: /^Our own user store/ }).click()
+  await wizard.getByRole('radio', { name: /^An identity provider/ }).click()
   await step('Review').click()
-  await expect(brings).toContainText('8 requirements')
-  await expect(brings).toContainText('Passwords stored as hashes')
+  await expect(brings).toContainText('People sign in with an identity provider')
   await step('Sign-in').click()
-  await wizard.getByRole('radio', { name: /^An external identity provider/ }).click()
-  await step('Second factor').click()
-  await wizard.getByRole('radio', { name: /^The session alone/ }).click()
-  // Which operations need it is no longer asked.
+  await wizard.getByRole('radio', { name: /^Our own accounts/ }).click()
+  // A question answered in words is among the details.
   await step('Details').click()
-  await expect(wizard.getByLabel('How long may a session stay idle (minutes)?')).toBeVisible()
-  await expect(wizard.getByLabel('Which operations need a second factor?')).toHaveCount(0)
+  await wizard.getByLabel('Which operations need a second factor?').fill('refunds')
   await step('Review').click()
-  await expect(brings).toContainText('5 requirements')
+  await expect(brings).toContainText('People sign in with our own accounts')
+  await expect(brings).toContainText('Its 3 rules, a fitness function each')
+  await expect(brings).toContainText('confirmed in the last 5 minutes: refunds.')
   await expect(wizard.locator('.nw-heading')).toHaveText('What comes into 2 elements')
   await wizard.getByRole('button', { name: 'Add to model' }).click()
   await expect(wizard).toBeHidden()
   await expect(dialog).toBeHidden()
 
-  // need + 5 requirements + 5 scenarios + 2 ADRs (sign-in, no step-up) + 4 fitness functions.
-  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 17)
+  // The decision and its three rules, nothing else.
+  await expect.poll(async () => (await studio.storedDoc()).nodes.length).toBe(before + 4)
   const doc = await studio.storedDoc() as unknown as {
     nodes: Array<{ id: string; type: string; status?: string; concern?: string }>
     relations: Array<{ sourceId: string; targetId: string; relationType?: string }>
@@ -226,10 +224,10 @@ test('a concern pack is imported with its answers and bound to the element in on
   const adr = doc.nodes.find((n) => n.type === 'adr')!
   expect(adr).toMatchObject({ status: 'accepted', concern: 'authentication' })
   const has = (type: string, from: string, to: string) => doc.relations.some((r) => r.relationType === type && r.sourceId === from && r.targetId === to)
-  for (const app of ['web', 'admin']) {
-    expect(has('constrains', adr.id, app)).toBe(true)
-    for (const req of doc.nodes.filter((n) => n.type === 'requirement')) expect(has('satisfies', app, req.id)).toBe(true)
-  }
+  for (const app of ['web', 'admin']) expect(has('constrains', adr.id, app)).toBe(true)
+  const rules = doc.nodes.filter((n) => n.type === 'fitness-fn')
+  expect(rules).toHaveLength(3)
+  for (const rule of rules) expect(has('implements', rule.id, adr.id)).toBe(true)
   expect(has('constrains', adr.id, 'shop')).toBe(false)
 
   await studio.pane.click({ position: { x: 5, y: 5 } })
@@ -244,7 +242,7 @@ test('the import dialog filters concern packs by group, counts them and keeps it
   await page.getByText(/Import from Hub/).first().click()
   const dialog = page.locator('[aria-label="Import from Hub"]')
   const groups = dialog.getByRole('group', { name: 'Concern groups' })
-  await expect(groups.locator('.hi-group-label')).toHaveText(['All', 'Secure by Design', 'API Guidelines', 'Architecture', 'Coding Standards', 'SDLC Standard', 'Tech Radar', 'Compliance', 'Operability & Reliability', 'UX & Accessibility'])
+  await expect(groups.locator('.hi-group-label')).toHaveText(['All', 'Code & Delivery', 'Security', 'Data', 'Operations', 'API & Interface'])
   await expect(dialog.getByRole('heading', { name: 'Authentication', exact: true })).toBeVisible()
   const all = await dialog.locator('h4').count()
   // All counts every pack, and each group as many as it lists.
@@ -252,18 +250,18 @@ test('the import dialog filters concern packs by group, counts them and keeps it
   // Measured once the dialog has risen into place.
   await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   const size = await dialog.boundingBox()
-  const compliance = groups.getByRole('button', { name: /^Compliance/ })
-  await compliance.click()
-  await expect(compliance).toHaveAttribute('aria-pressed', 'true')
+  const data = groups.getByRole('button', { name: /^Data/ })
+  await data.click()
+  await expect(data).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.getByRole('heading', { name: 'Personal data', exact: true })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Authentication', exact: true })).toHaveCount(0)
-  await expect(compliance.locator('.hi-group-count')).toHaveText(String(await dialog.locator('h4').count()))
+  await expect(data.locator('.hi-group-count')).toHaveText(String(await dialog.locator('h4').count()))
   // A group with fewer packs keeps the dialog's size.
   expect(await dialog.boundingBox()).toEqual(size)
   // Every card names its group.
   const cards = dialog.locator('h4')
   for (const name of await cards.allInnerTexts()) {
-    await expect(dialog.locator('li', { has: page.getByRole('heading', { name, exact: true }) })).toContainText('Compliance')
+    await expect(dialog.locator('li', { has: page.getByRole('heading', { name, exact: true }) })).toContainText('Data')
   }
   // The counts follow the search.
   await dialog.getByPlaceholder('Search concern packs…').fill('Authentication')
@@ -296,7 +294,7 @@ test('several concern packs from a Hub link open their wizards one after another
 
 test('a pack bound to an element inside a container opens its view as saved, the container holding it on the left', async ({ page, studio }) => {
   // F-0008: the view listed Web App without a place and placed Bookstore
-  // without listing it: opening it laid all 16 pack elements out again,
+  // without listing it: opening it laid all the pack's elements out again,
   // Web App in the middle, and Bookstore was not drawn.
   const doc = JSON.parse(fixture('bookstore'))
   doc.metamodel = { id: 'c4-ddd-governance-builtin', name: 'Radical', nodeTypes: {}, relationTypes: {} }
@@ -309,7 +307,7 @@ test('a pack bound to an element inside a container opens its view as saved, the
 
   type View = { id: string; name: string; folder?: string; nodeIds: string[]; positions: Record<string, { x: number; y: number }> }
   const packView = async () => ((await studio.storedDoc()) as unknown as { views: View[] }).views.find((v) => v.folder === 'Concerns')
-  await expect.poll(async () => (await packView())?.nodeIds.length ?? 0).toBeGreaterThan(16)
+  await expect.poll(async () => (await packView())?.nodeIds.length ?? 0).toBeGreaterThan(4)
   const saved = (await packView())!
 
   await studio.open(saved.id)
@@ -329,6 +327,30 @@ test('a pack bound to an element inside a container opens its view as saved, the
   expect(boxes.bookstore.x + boxes.bookstore.width).toBeLessThan(packLeft)
 })
 
+test('the technology stack left empty comes in as proposed, and with what was typed as accepted (Stack left open, then written)', async ({ page, studio }) => {
+  const doc = JSON.parse(fixture('bookstore'))
+  doc.metamodel = { id: 'c4-ddd-governance-builtin', name: 'Radical', nodeTypes: {}, relationTypes: {} }
+  await studio.seedDocument(JSON.stringify(doc))
+  await studio.open('v-containers')
+  type Adr = { type: string; status?: string; decision?: string }
+  const decisions = async () => ((await studio.storedDoc()) as unknown as { nodes: Adr[] }).nodes.filter((n) => n.type === 'adr' && n.decision?.startsWith('The system is built on'))
+  const wizard = await packWizard(page, 'Technology stack')
+  await expect(wizard.getByText('Not answered yet: it comes in as proposed')).toBeVisible()
+  await wizard.getByRole('button', { name: 'Add to model' }).click()
+  await expect(wizard).toBeHidden()
+  await expect.poll(async () => (await decisions()).map((n) => n.status)).toEqual(['proposed'])
+
+  const again = await packWizard(page, 'Technology stack')
+  await again.getByRole('button', { name: 'Next' }).click()
+  for (const name of [/^What is the frontend/, /^What is the backend/, /^Where is the data kept/, /^How do the parts talk/, /^What does it run on/]) await again.getByRole('textbox', { name }).fill('Our stack 1.0')
+  await expect(again.getByText('Not answered yet: it comes in as proposed')).toBeVisible()
+  await again.getByRole('textbox', { name: /^Why this stack\?/ }).fill('the team knows it')
+  await expect(again.getByText('Not answered yet: it comes in as proposed')).toBeHidden()
+  await again.getByRole('button', { name: 'Add to model' }).click()
+  await expect.poll(async () => (await decisions()).map((n) => n.status).sort()).toEqual(['accepted', 'proposed'])
+  expect((await decisions()).find((n) => n.status === 'accepted')!.decision).toContain('- **Backend:** Our stack 1.0')
+})
+
 test('a concern pack is not added to a model whose metamodel cannot hold it, and the wizard says why', async ({ page, studio }) => {
   // F-0009: on the C4 metamodel it came in all the same and validation
   // flagged its 16 elements of unknown type; the MCP server refuses it.
@@ -338,7 +360,7 @@ test('a concern pack is not added to a model whose metamodel cannot hold it, and
   await studio.open('v-containers')
   const before = (await studio.storedDoc()).nodes.length
   const wizard = await packWizard(page, 'Authentication')
-  await expect(wizard.getByRole('alert')).toHaveText(/^Cannot be added: the metamodel "C4[^"]*" has no type need, .*such as Radical$/)
+  await expect(wizard.getByRole('alert')).toHaveText(/^Cannot be added: the metamodel "C4[^"]*" has no type adr, .*such as Radical$/)
   await expect(wizard.getByText(/^This model cannot take the pack: /)).toBeVisible()
   for (const button of await wizard.getByRole('button', { name: 'Add to model' }).all()) await expect(button).toBeDisabled()
   await page.keyboard.press('ControlOrMeta+Enter')
@@ -391,8 +413,55 @@ test('a concern pack imported in a milestone brings its view with its elements: 
   const propagated = await stored()
   const ids = new Set(propagated.nodes.map((n) => n.id))
   const view = propagated.views.find((v) => v.folder === 'Concerns' && v.name === 'Secrets')!
-  expect(view.nodeIds.length).toBeGreaterThan(10)
+  expect(view.nodeIds.length).toBeGreaterThan(3)
   expect(view.nodeIds.filter((id) => !ids.has(id))).toEqual([])
+})
+
+test('the import dialog asks the project profile once, keeps it with the model and lists the packs it switches on apart from the others (Profile answered once)', async ({ page, studio }) => {
+  const doc = JSON.parse(fixture('bookstore'))
+  doc.metamodel = { id: 'c4-ddd-governance-builtin', name: 'Radical', nodeTypes: {}, relationTypes: {} }
+  await studio.seedDocument(JSON.stringify(doc))
+  await studio.open('v-containers')
+  const open = async () => {
+    await page.getByRole('button', { name: 'Models', exact: true }).click()
+    await page.getByText(/Import from Hub/).first().click()
+    return page.locator('[aria-label="Import from Hub"]')
+  }
+  let dialog = await open()
+  const profile = () => dialog.getByRole('region', { name: 'Project profile' })
+  const section = (title: string) => dialog.locator('.hi-section', { hasText: title })
+  const pack = (name: string) => dialog.locator('li.hi-pack', { has: page.getByRole('heading', { name, exact: true }) })
+  // Not answered yet: five questions, and one list of every pack.
+  await expect(profile().locator('fieldset')).toHaveCount(5)
+  await expect(section('Off for this project')).toHaveCount(0)
+  await expect(pack('Accessibility')).not.toHaveClass(/\boff\b/)
+
+  // The usual answers are there to be kept as they are; kept, they fold to one line.
+  await profile().getByRole('button', { name: 'Keep these answers' }).click()
+  await expect(profile()).toContainText('Size: one or two people · Users: people in the organisation')
+  await expect(profile().locator('fieldset')).toHaveCount(0)
+  // The packs that are off stay in the list, below, with what would switch them on.
+  await expect(section('On for this project')).toBeVisible()
+  await expect(section('Off for this project')).toBeVisible()
+  await expect(pack('Authentication')).not.toHaveClass(/\boff\b/)
+  await expect(pack('Accessibility')).toHaveClass(/\boff\b/)
+  await expect(pack('Accessibility')).toContainText('On with Users: customers or anyone')
+  await expect(pack('Accessibility').getByRole('button', { name: 'Add to Model' })).toBeEnabled()
+  // One answer changes: its pack comes on.
+  await profile().getByRole('button', { name: 'Change' }).click()
+  await profile().getByRole('radio', { name: 'customers or anyone', exact: true }).check()
+  await expect(pack('Accessibility')).not.toHaveClass(/\boff\b/)
+
+  // Kept with the model: after a reload it is not asked again.
+  await page.waitForTimeout(500)
+  await page.reload()
+  await studio.ready()
+  dialog = await open()
+  await expect(profile()).toContainText('Users: customers or anyone')
+  await expect(profile().locator('fieldset')).toHaveCount(0)
+  await expect(pack('Accessibility')).not.toHaveClass(/\boff\b/)
+  await profile().getByRole('button', { name: 'Change' }).click()
+  await expect(profile().getByRole('radio', { name: 'customers or anyone', exact: true })).toBeChecked()
 })
 
 test('the import dialog marks the packs made for another metamodel', async ({ page, studio }) => {
