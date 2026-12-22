@@ -46,7 +46,7 @@ describe('the project profile', () => {
     expect(on(trial)).toContain('accessibility')
     expect(on(trial).filter((id) => id === 'performance' || id === 'usability')).toEqual([])
     expect(on({ ...trial, SIZE: 'small' })).toEqual(expect.arrayContaining(['performance', 'usability']))
-    expect(on(INTERNAL)).toEqual(['authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption', 'integrations', 'module-boundaries', 'secrets', 'technology-stack', 'tests', 'untrusted-input'])
+    expect(on(INTERNAL)).toEqual(['authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption', 'integrations', 'module-boundaries', 'observability', 'secrets', 'technology-stack', 'tests', 'untrusted-input'])
     expect(on(SHOP)).toEqual([
       'accessibility', 'authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption',
       'integrations', 'observability', 'performance', 'personal-data', 'safe-releases', 'secrets', 'technology-stack', 'tests', 'untrusted-input', 'usability',

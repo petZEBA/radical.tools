@@ -10,6 +10,7 @@ const spec: PackSpec = {
   trigger: OWN_PARTS,
   why: 'people depend on it, so how you learn that it does not work has to be decided.',
   on: [
+    { SIZE: ['team', 'teams'] },
     { DOWNTIME: ['hours', 'hour'] },
   ],
   practice: 'We know that something is wrong before a user tells us, and {{TARGET}}% of requests succeed over 30 days.',

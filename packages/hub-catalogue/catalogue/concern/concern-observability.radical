@@ -168,6 +168,12 @@
         ],
         "when": [
           {
+            "SIZE": [
+              "team",
+              "teams"
+            ]
+          },
+          {
             "DOWNTIME": [
               "hours",
               "hour"
