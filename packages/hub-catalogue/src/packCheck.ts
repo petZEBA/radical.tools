@@ -47,6 +47,9 @@ export function answerCombinations(params: Array<{ key: string; options?: Array<
 /** Rules a bound import may bring: the checks the team has to name. */
 const LEFT_TO_THE_TEAM = new Set(['scenario-without-metrics', 'fitness-fn-without-metrics', 'metric-not-measured'])
 
+/** What a pack is told whose trigger the shop model does not fire. */
+export const NOTHING_TRIGGERED = 'its trigger finds nothing in the shop model (person → web app → API → database, queue, partner system)'
+
 /** What goes wrong when the pack is imported and bound, for each
  *  combination of answers; [] when nothing does. */
 export function boundImportProblems(doc: HubRadicalDoc): string[] {
@@ -56,7 +59,7 @@ export function boundImportProblems(doc: HubRadicalDoc): string[] {
   const before = shopModel()
   const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x) => [x.id, x]))
   const targets = concernTargets(meta, byId(before.nodes), byId(before.relations))
-  if (!targets.length) return ['its trigger finds nothing in the shop model (person → web app → API → database, queue, partner system)']
+  if (!targets.length) return [NOTHING_TRIGGERED]
   const findings = (data: DiagramData) => checkModel(data, {}, { concerns: [meta], modelOnly: true }).findings
   if (!findings(before).some((f) => f.rule === 'concern-unaddressed' && f.code === meta.id)) return ['the shop model does not report its concern before the import']
   const baseline = new Set(findings(before).map((f) => `${f.rule} ${f.nodeId}`))

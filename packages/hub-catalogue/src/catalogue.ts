@@ -3,8 +3,8 @@
 // The Architecture Hub's concept catalogue: one Radical Studio document per
 // concept, at catalogue/<category>/<id>.radical (see hubFormat.ts in
 // @radical/common). This module reads and validates it and builds the
-// summaries index; ./vite serves and bundles it for the Hub and for Studio,
-// which ships it for offline Hub import.
+// summaries index; ./vite serves and bundles it for the Hub's own site, and
+// folder.ts does the same for a company's Hub (radical hub build).
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'

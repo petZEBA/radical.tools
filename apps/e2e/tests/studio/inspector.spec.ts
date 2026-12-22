@@ -6,7 +6,6 @@ import { serializeCiFetch, serializeMeasurementStore, serializeTestResults, type
 import { serializeModelBase } from '@radical/common/formats/modelBase'
 import type { C4Node, DiagramData } from '@radical/common/c4'
 import type { Page } from '@playwright/test'
-import { HUB_PORT } from '../../playwright.config'
 
 // The Inspector shows what radical check says about a model kept in a
 // folder: the rules run on the model as it is, the test results come from
@@ -730,11 +729,6 @@ test('a link to the Inspector perspective of before opens Viewer with the Inspec
 })
 
 test('the Inspector asks the questions of an unaddressed concern and the import settles it', async ({ page, studio }) => {
-  // The Hub's catalogue, from this build's Hub instead of hub.radical.tools.
-  await page.route(/^https:\/\/hub\.radical\.tools\/hub\//, async (route) => {
-    const response = await route.fetch({ url: `http://localhost:${HUB_PORT}` + new URL(route.request().url()).pathname })
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'application/json' } })
-  })
   const folder = new ModelFolder(page)
   await folder.install()
   await page.goto('/')
@@ -797,10 +791,6 @@ test('the Inspector asks the questions of an unaddressed concern and the import 
 test('a concern answered in the Inspector goes into its own view, not into the view Designer has open', async ({ page, studio }) => {
   // F-0166: the pack's elements went into the view Designer showed last,
   // one that does not show the element the concern is about.
-  await page.route(/^https:\/\/hub\.radical\.tools\/hub\//, async (route) => {
-    const response = await route.fetch({ url: `http://localhost:${HUB_PORT}` + new URL(route.request().url()).pathname })
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'application/json' } })
-  })
   const folder = new ModelFolder(page)
   await folder.install()
   await page.goto('/')

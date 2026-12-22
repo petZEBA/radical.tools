@@ -167,7 +167,8 @@ that turns red once the bug is fixed.
    1440 px width.~~ Fixed: Fit All, zoom and Smart Layout moved onto the canvas
    (CanvasControls), which leaves the toolbar room; the test in
    `known-issues.spec.ts` is a guard now.
-5. **Hub's local catalogue fallback fails for concepts.** When
+5. ~~**Hub's local catalogue fallback fails for concepts.**~~ Fixed: there is no
+   fallback any more (ADR *One Hub address, read live*). When
    `hub.radical.tools` is unreachable, `fetchJson` in
    `packages/ui/src/store/hubStore.ts` falls back to `/hub/`, but rejects the
    `.radical` files that `vite preview` serves as `application/octet-stream`,
@@ -406,6 +407,9 @@ turned `radical check` red. The import did not say where a script is registered 
 - **A renamed test is reported as bound to nothing.** `radical check --report` keeps the results fetched from CI beside the
   local ones, so a test this branch renamed is there under its old name too, and `test-unbound` counts it. Results of a
   test file the local reports have should replace the fetched ones of the same file, whatever the checkout's folder.
+- **The card closes now and then when another element is clicked.** With Payment Provider's card open, one click on
+  Bookstore's header selected Bookstore, but in 1 run of 60 the card was gone instead of showing it. Seen by repeating the
+  test *the Parent field moves an element into its new parent*, which double-clicks now. The cause is not known.
 - **`<= baseline` without a baseline is not judged.** Two packs asked for no more old violations than there are, as
   `<= baseline`. `radical check` knows a baseline only from earlier runs handed to it, so 999 violations passed with a
   warning. The packs now ask for today's number; the check could say what to hand it, or read the main branch's last run.
@@ -6148,7 +6152,9 @@ and "Rebuilt 2026-10-14") meant reading the code area by area. These came up
 along the way. They are in the code or the manual, not the model, and none is
 fixed yet:
 
-1. **The bundled Hub catalogue fallback probably fails in every build.**
+1. ~~**The bundled Hub catalogue fallback probably fails in every build.**~~ Fixed:
+   Studio bundles no packs and reads the project's Hub (ADR *One Hub address,
+   read live*).
    hubStore falls back to `/hub/v2/` on Studio's own origin. deploy.yml uploads
    only Studio's assets/ and index.html, so CloudFront answers that path with
    index.html. In the desktop app (file://) `/hub/v2/` is the filesystem root.
@@ -6157,7 +6163,8 @@ fixed yet:
    that copy, so outside a development build it reports no open concern.
 2. **The desktop CSP may block AI and Hub fetches.** The production policy
    in src/main has no connect-src, so it falls back to 'self'. Not verified
-   in a running app.
+   in a running app. Since 2026-12-22 the Hub is read through the main
+   process, as the AI providers are, which the policy does not touch.
 3. **The VS Code JSON schema is too strict.**
    apps/vscode/schemas/c4.schema.json refuses unknown top-level keys and does
    not list defaultLayoutConstraints or hubTemplates, which Studio writes.

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hubEnv } from '@radical/hub-catalogue/testHub'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -45,6 +46,7 @@ describe('folder-backed MCP model', () => {
     const folder = await fixture()
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
     const transport = new StdioClientTransport({
+      env: hubEnv(),
       command: process.execPath,
       args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder],
     })
@@ -114,6 +116,7 @@ describe('folder-backed MCP model', () => {
     await writeFile(join(folder, '_layout.json'), JSON.stringify({ ...layout, defaultPositions: {} }))
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
     const transport = new StdioClientTransport({
+      env: hubEnv(),
       command: process.execPath,
       args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder],
     })
@@ -1125,7 +1128,7 @@ describe('long Smart Layout runs', () => {
     // server or a hand edit was refused until some other call refreshed it.
     const folder = await fixture()
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
+    await client.connect(new StdioClientTransport({ env: hubEnv(), command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
     try {
       await client.callTool({ name: 'get_model_summary', arguments: {} })
       const metamodel = builtInGovernanceMetamodel()
@@ -1157,6 +1160,7 @@ describe('state machines over MCP', () => {
     const folder = await fixture()
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
     await client.connect(new StdioClientTransport({
+      env: hubEnv(),
       command: process.execPath,
       args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder],
     }))
@@ -1263,7 +1267,7 @@ describe('metamodel changes over MCP', () => {
   it('keep a property\'s visibleWhen, sent or left out', async () => {
     const folder = await fixture()
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
+    await client.connect(new StdioClientTransport({ env: hubEnv(), command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
     try {
       const requirement = builtInGovernanceMetamodel().nodeTypes.requirement
       const ruled = requirement.properties!.filter((p) => p.visibleWhen)
@@ -1902,7 +1906,7 @@ describe('requirements reviewed against their needs', () => {
     const summary = (await model.call('get_model_summary', {})).text
     expect(summary).toContain('add your question and their answer to the need\'s description word for word')
     const client = new Client({ name: 'radical-test', version: '1.0.0' })
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
+    await client.connect(new StdioClientTransport({ env: hubEnv(), command: process.execPath, args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder] }))
     try {
       expect(client.getInstructions()).toContain('call review_requirements and correct each requirement that does not say what the person said')
       expect((await client.listTools()).tools.map((t) => t.name)).toContain('review_requirements')

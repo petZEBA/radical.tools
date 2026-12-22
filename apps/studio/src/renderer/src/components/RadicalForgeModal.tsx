@@ -454,7 +454,7 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
   const loadHubConcept = useHubStore((s) => s.loadConcept)
   // Whether the Hub's index is in: a stage that offers concern packs asks
   // only then, else it asked with no pack at all, the baseline ones too.
-  const hubSettled = useHubStore((s) => !s.loading && (s.lastFetched !== null || s.error !== null))
+  const hubSettled = useHubStore((s) => !s.loading && s.hub !== null)
   // Metamodels without the governance `need` type (plain C4, custom ones)
   // run Forge as before, without storing the description in the model.
   const hasNeedType = useDiagramStore((s) => !!s.metamodel?.nodeTypes.need)

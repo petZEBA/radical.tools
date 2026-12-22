@@ -17,7 +17,7 @@
 // have); the others are the person's to decide (Settle → or Not needed on
 // the card) and do not fail the run.
 
-import { CHECK_DIMENSIONS, CHECK_METRICS, CHECK_RULES, FOLDER_RULES, GOAL_RULE, ADOPT_RULE, checkModel, onlyProfile, strictCheckConfig, type CheckConfig, type CheckFinding, type CheckOptions, type CheckResult } from '../../check'
+import { CHECK_DIMENSIONS, CHECK_METRICS, CHECK_RULES, FOLDER_RULES, GOAL_RULE, HUB_RULE, ADOPT_RULE, checkModel, onlyProfile, strictCheckConfig, type CheckConfig, type CheckFinding, type CheckOptions, type CheckResult } from '../../check'
 import type { DiagramData } from '../../c4'
 import type { ToolDef } from '../tools'
 import type { ConcernPack } from '../../concerns'
@@ -82,6 +82,8 @@ export interface ForgeCheck {
   /** Whether the model passes its check, the implementation and the open
    *  concerns (the person's to decide) left out. */
   passes: boolean
+  /** The project's Hub was not read, so open decisions were not checked: why. */
+  hubNotRead?: string
 }
 
 /** What the model fails of its check, the implementation left out. */
@@ -90,7 +92,8 @@ export function forgeCheckOf(result: CheckResult, gate: ForgeCheck['gate']): For
   const failing = result.findings.filter((f) => f.severity === 'error' && isModelFinding(f))
   const toSettle = failing.filter((f) => FORGE_CHECK_PERSON_SETTLES.has(f.rule))
   const toFix = failing.filter((f) => !FORGE_CHECK_PERSON_SETTLES.has(f.rule))
-  return { gate, toFix, found, toSettle, passes: toFix.length === 0 }
+  const hubNotRead = result.findings.find((f) => f.rule === HUB_RULE.id)?.message
+  return { gate, toFix, found, toSettle, passes: toFix.length === 0, ...(hubNotRead ? { hubNotRead } : {}) }
 }
 
 /** Checks `data` with `config` (null, or one with a project profile alone:
@@ -99,7 +102,7 @@ export function forgeCheckOf(result: CheckResult, gate: ForgeCheck['gate']): For
 export function forgeModelCheck(
   data: DiagramData,
   config: CheckConfig | null,
-  options: Pick<CheckOptions, 'concerns' | 'repository' | 'baseNodes'> = {},
+  options: Pick<CheckOptions, 'concerns' | 'hub' | 'repository' | 'baseNodes'> = {},
 ): ForgeCheck {
   const none = !config || onlyProfile(config)
   return forgeCheckOf(checkModel(data, none ? { ...strictCheckConfig(), ...config } : config, options), none ? 'strict' : 'check.json')
@@ -168,18 +171,19 @@ export function buildCheckFixPrompt(check: ForgeCheck, made: ReadonlySet<string>
 /** What a report says of the check: whether the model passes, and what
  *  still fails (MCP's forge_complete_stage of Review and forge_finish). */
 export function formatForgeCheck(check: ForgeCheck, limit = FORGE_CHECK_LIMIT, packs: ConcernPack[] = [], scope: Record<string, ScopeAnswers> = {}): string[] {
+  const notRead = check.hubNotRead ? [`${check.hubNotRead} Tell the person.`] : []
   const fitting = packs.filter((p) => check.toSettle.some((f) => f.code === p.id) && packInScope(p, scope))
   const concerns = (): string[] => check.toSettle.length ? [
     `${check.toSettle.length} open concern${check.toSettle.length === 1 ? '' : 's'} of the Hub's packs: ask the person about them as in the Review stage, checked those the description calls for and those the project profile switches on (${fitting.length ? fitting.map((p) => p.id).join(', ') : 'none'}); settle each one kept with forge_import_hub_concept (its conceptId, the answers given or proposed, the defaults where nothing says, and bindTo the elements the finding names) and record those left out as not needed, all in the one accepted ADR labelled "${NOT_NEEDED_LABEL}" (concern: their concern ids, comma-separated; concern_outcome "not-needed"; constraining those elements; added to it when the model has it already); they do not fail the run:`,
     ...check.toSettle.slice(0, limit).map((f) => `- ${formatForgeFinding(f)}`),
   ] : []
-  if (check.passes) return [`The model passes ${gateName(check.gate)} (radical check, the implementation left out${check.toSettle.length ? ', the open concerns the person\'s to decide' : ''}).`, ...concerns()]
+  if (check.passes) return [`The model passes ${gateName(check.gate)} (radical check, the implementation left out${check.toSettle.length ? ', the open concerns the person\'s to decide' : ''}).`, ...notRead, ...concerns()]
   const lines: string[] = [`The model does not pass ${gateName(check.gate)} yet (radical check, the implementation left out):`]
   if (check.toFix.length) {
     lines.push(`${check.toFix.length} finding${check.toFix.length === 1 ? '' : 's'} to fix:`, ...check.toFix.slice(0, limit).map((f) => `- ${formatForgeFinding(f)}`))
     if (check.toFix.length > limit) lines.push(`- … and ${check.toFix.length - limit} more`)
   }
-  lines.push(...concerns())
+  lines.push(...notRead, ...concerns())
   lines.push('Fix every finding, call get_issues, then forge_finish again: the run ends with a model that passes its check.')
   return lines
 }

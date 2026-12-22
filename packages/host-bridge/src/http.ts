@@ -1,10 +1,11 @@
-// ─── HTTP requests for the page, made from the main process ─────────────────
+// ─── HTTP requests for the page, made by its host ───────────────────────────
 // The desktop app's page is loaded from a file: its own fetch to an AI
 // provider is a cross-origin request from "null", which a provider that sends
-// no CORS headers refuses ("Failed to fetch", #398). The main process makes
-// it instead, as a server would, for http(s) addresses only.
+// no CORS headers refuses ("Failed to fetch", #398); VS Code's page may fetch
+// nothing at all. The main process, or the extension, makes it instead, as a
+// server would, for http(s) addresses only.
 
-import type { HttpRequest, HttpResponse } from '@radical/host-bridge'
+import type { HttpRequest, HttpResponse } from './index'
 
 type FetchLike = (url: string, init: { method: string; headers?: Record<string, string>; body?: string }) => Promise<Response>
 

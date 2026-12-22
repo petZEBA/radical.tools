@@ -78,9 +78,15 @@ rollback): the Hub's and Studio's searches read them, and nothing shows them.
 An older model keeps its decisions: `formerly` lists the concern ids of the
 packs one took the place of, and an ADR marked with one of them still counts.
 
-Used by apps/hub (hub.radical.tools) and by apps/studio, which bundles the
-catalogue so Hub import works offline; the MCP server's and the CLI's builds
-ship a copy for `get_issues`, Forge and `radical check`.
+Only apps/hub (hub.radical.tools) ships the catalogue. Studio, the MCP server and
+the CLI read the project's Hub over the network (`@radical/common/hubReader`, ADR
+*One Hub address, read live*).
+
+- `./folder` checks a folder of packs and writes its list, for `radical hub build`.
+- `./serve` serves this catalogue, or such a folder, on this computer. Vitest's
+  global setup `./testHub` names it in `RADICAL_HUB`, and `node tools/with-hub.mjs
+  <command>` runs any command with it. A script Node runs as it is imports
+  `./serve.mjs`.
 
 `./vite` is a small CommonJS file that loads `src/vite.ts` through tsx, so
 Vite and electron-vite configs can import it like any other plugin:

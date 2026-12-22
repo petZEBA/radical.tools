@@ -15,13 +15,15 @@ import { findingsByElement, useCardVerification } from '@radical/ui/store/verifi
 import { isReadOnlyDocument, READ_ONLY_NOTICE, useReadOnlyDocument } from './readOnly'
 import { create } from 'zustand'
 import { useMemo } from 'react'
-import { parseCiFetch, type CiFetch, checkModel, compareCheckConfig, defaultSeverity, onlyProfile, strictCheckConfig, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseReviewsFile, parseTestResults, reviewMeasurements, testsRanAt, type CheckConfig, type CheckResult, type Measurement, type TestResults, withRepositorySettings, withoutRepositorySettings, type RepositoryMapping } from '@radical/common/check'
+import { parseCiFetch, type CiFetch, checkModel, compareCheckConfig, defaultSeverity, onlyProfile, strictCheckConfig, parseCheckConfig, readsHub, parseBaselineStore, parseMeasurementStore, parseReviewsFile, parseTestResults, reviewMeasurements, testsRanAt, type CheckConfig, type CheckResult, type Measurement, type TestResults, withRepositorySettings, withoutRepositorySettings, type RepositoryMapping } from '@radical/common/check'
 import { forgeModelCheck, type ForgeCheck } from '@radical/common/ai/forge'
 import { REPOSITORY_FILE, parseRepositoryFile, serializeRepositoryFile, type RepositoryFile } from '@radical/common/repositoryMapping'
 import { historyMark, useDiagramStore } from '@radical/ui/store/diagramStore'
-import { loadBundledConcepts } from '@radical/ui/store/hubStore'
+import { useHubStore } from '@radical/ui/store/hubStore'
+import '../hub/projectHub'
+import type { CheckedHub } from '@radical/common/hubReader'
 import { concernPacks, type ConcernPack } from '@radical/common/concerns'
-import { samePlacesAside, sameViewsPlacesAside } from '@radical/common/model'
+import { documentMetamodel, samePlacesAside, sameViewsPlacesAside } from '@radical/common/model'
 import { documents, useDocumentsStore, type DocumentMeta } from '../store/documentStore'
 import { fullScopeAnswers, knownAnswers, type ScopeAnswers, type ScopeQuestion } from '@radical/common/concernScope'
 import { loadingDocumentId, onDocumentLoaded } from './autosave'
@@ -311,11 +313,8 @@ function mergeSettings(base: unknown, ours: unknown, theirs: unknown): unknown {
 
 let lastConfig = ''
 
-/** The concern packs of the catalogue Studio bundles: read from the app,
- *  not hub.radical.tools, so the critic needs no network and checks against
- *  the packs of this version. */
-let packs: ConcernPack[] = []
-let packsLoading: Promise<void> | null = null
+/** The document whose project's Hub was asked for its packs (hub/projectHub.ts). */
+let packsFor: string | null = null
 
 /** Opens the Hub import dialog (Toolbar.tsx listens) on a concern pack,
  *  bound to an element: the Inspector's answer to a concern-unaddressed
@@ -337,10 +336,33 @@ function repositoryOf(): RepositoryMapping | undefined {
   return repo ? { file: REPOSITORY_FILE, implements: repo.implements.map((m) => ({ ...m, missing: [] })), verifies: repo.verifies, ...(repo.tests ? { tests: repo.tests } : {}), ...(repo.ci ? { ci: repo.ci } : {}) } : undefined
 }
 
-/** The Hub's concern packs Studio bundles, loaded once. */
-function loadPacks(): Promise<void> {
-  if (!packsLoading) packsLoading = loadBundledConcepts().then((concepts) => { packs = concernPacks(concepts); recheck() })
-  return packsLoading.catch(() => undefined)
+/** Asks the project's Hub for its packs (within five minutes of the last
+ *  time, from memory) and checks the model with them. */
+async function loadPacks(): Promise<void> {
+  const id = documents.getActiveId()
+  if (!id) return
+  await useHubStore.getState().fetchConcepts()
+  if (documents.getActiveId() !== id) return
+  const first = packsFor !== id
+  packsFor = id
+  if (first) recheck()
+}
+
+/** The Hub's packs for a check of the active model; nothing while they are on their way. */
+function packsNow(): { concerns?: ConcernPack[]; hub?: CheckedHub } {
+  const { hub, concepts } = useHubStore.getState()
+  return hub && packsFor === documents.getActiveId() ? { concerns: concernPacks(concepts), hub } : {}
+}
+
+/** Whether the check of the active model compares it with the Hub's packs. */
+const asksHub = (config: CheckConfig): boolean => {
+  const { metamodel, c4Nodes } = useDiagramStore.getState()
+  return readsHub(documentMetamodel(metamodel, Object.values(c4Nodes)), config)
+}
+
+/** The Inspector was opened: its open decisions are the Hub's of now. */
+export function refreshPacks(): void {
+  if (packsFor && packsFor === documents.getActiveId()) void loadPacks()
 }
 
 /** The model checked as a Radical Forge run is to leave it: with the active
@@ -362,7 +384,7 @@ export async function forgeCheckNow(): Promise<ForgeCheck | null> {
   if (profile) config = { ...config, profile }
   const repository = repositoryOf()
   const baseNodes = useBranchStore.getState().base?.nodes
-  return forgeModelCheck(useDiagramStore.getState().saveDiagram(), config, { concerns: packs, ...(repository ? { repository } : {}), ...(baseNodes ? { baseNodes } : {}) })
+  return forgeModelCheck(useDiagramStore.getState().saveDiagram(), config, { ...packsNow(), ...(repository ? { repository } : {}), ...(baseNodes ? { baseNodes } : {}) })
 }
 
 function recheck(): void {
@@ -374,8 +396,6 @@ function recheck(): void {
   const profile = profileOf(kept, useDocumentsStore.getState().docs, id)
   const config = profile ? { ...kept, profile } : kept
   // saveDiagram gives the live model also while a milestone is on screen.
-  // The Hub's concern packs, for concern-unaddressed (none until loaded).
-  const concerns = packs
   // The kept results are a run of the past: a test they lack may have been
   // added since, so it and the goals they leave unmet are warnings.
   // The tests the repository's .radical/radical.json binds count as each
@@ -384,7 +404,7 @@ function recheck(): void {
   // The branch's base, for need-answer-changed: a person's words are only added to.
   const baseNodes = useBranchStore.getState().base?.nodes
   const diagram = useDiagramStore.getState().saveDiagram()
-  const check = checkModel(diagram, config, { ...(results ? { tests: results.cases, testsReadAt: testsRanAt(results) } : {}), ...(measurements ? { measurements } : {}), ...(baseline.length ? { baseline } : {}), concerns, ...(repository ? { repository } : {}), ...(baseNodes ? { baseNodes } : {}) })
+  const check = checkModel(diagram, config, { ...(results ? { tests: results.cases, testsReadAt: testsRanAt(results) } : {}), ...(measurements ? { measurements } : {}), ...(baseline.length ? { baseline } : {}), ...packsNow(), ...(repository ? { repository } : {}), ...(baseNodes ? { baseNodes } : {}) })
   useInspectorStore.setState({ check, waiting: notChecked(check, Object.fromEntries(diagram.nodes.map((n) => [n.id, n]))) })
   // Each one's tests with their outcomes, for the element's card.
   const testOutcomes = check.evidence
@@ -432,21 +452,19 @@ if (typeof window !== 'undefined') {
     }
     // Where the repository builds the model's elements, for the card; none
     // shown while the file does not read.
-    if (files.repository !== lastRepository) {
+    const repositoryChanged = files.repository !== lastRepository
+    if (repositoryChanged) {
       lastRepository = files.repository
       let repository = null
       try { repository = files.repository === null ? null : parseRepositoryFile(files.repository) } catch { repository = null }
       useDiagramStore.setState({ repository })
-      // The tests it binds are evidence: check again with them.
+      // The tests it binds are evidence: check again with them. The Hub it
+      // names may be another one.
       if (filesReadFor === id) recheck()
+      if (packsFor === id) void loadPacks()
     }
     if (filesReadFor === id && resultsText === lastResults && configText === lastConfig && measurementsText === lastMeasurements && reviewsText === lastReviews) return
     filesReadFor = id
-    // The concern packs, once, for a model that has a check report or
-    // settings beside it: the one the Inspector is for.
-    if ((resultsText || configText || measurementsText || reviewsText) && !packsLoading) {
-      void loadPacks()
-    }
     lastResults = resultsText
     lastConfig = configText
     lastMeasurements = measurementsText
@@ -457,6 +475,9 @@ if (typeof window !== 'undefined') {
       try { config = parseCheckConfig(configText) } catch (error) { configError = `check.json: ${(error as Error).message}` }
     }
     useInspectorStore.setState({ results: resultsText ? parseTestResults(resultsText) : null, measurements: inspectorMeasurements(measurementsText, reviewsText), baseline: parseBaselineStore(measurementsText), config, configError, configText })
+    // The Hub's concern packs, for a model that has a check report or
+    // settings beside it: the one the Inspector is for.
+    if ((resultsText || configText || measurementsText || reviewsText) && packsFor !== id && asksHub(config)) void loadPacks()
     recheck()
     // Read, and checked with what was read: the Inspector may now tell.
     if (useInspectorStore.getState().readFor !== id) useInspectorStore.setState({ readFor: id })
@@ -491,9 +512,14 @@ if (typeof window !== 'undefined') {
     void poll()
   })
 
-
   // The branch's base came in or changed: answers held there are checked against it.
   useBranchStore.subscribe((s, prev) => { if (s.base !== prev.base) { clearTimeout(timer); timer = setTimeout(recheck, RECHECK_MS) } })
+
+  // The Hub was read again, or the person accepted it.
+  useHubStore.subscribe((s, prev) => { if (s.hub !== prev.hub && packsFor && packsFor === documents.getActiveId()) recheck() })
+
+  // Back online: a Hub that was out of reach may answer now.
+  window.addEventListener('online', refreshPacks)
 
   setInterval(() => { void poll() }, POLL_MS)
   useDocumentsStore.subscribe((s) => { if (s.activeId !== polledFor) void poll() })

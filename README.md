@@ -128,6 +128,10 @@ npm run build:web
 npm run dev:hub
 npm run build:hub
 
+# Studio and the tools with the packs of this checkout, not hub.radical.tools'
+VITE_RADICAL_HUB=http://localhost:<port of dev:hub> npm run dev:web
+node tools/with-hub.mjs node apps/cli/dist/index.js check
+
 # Check this repository's own architecture model, as CI does
 npm run test:reports
 npm run e2e
@@ -218,8 +222,9 @@ packages/
                   host (Electron, VS Code webview, browser)
   hub-catalogue/  @radical/hub-catalogue: the Hub's concern packs (specs in
                   packs/<group>/, built into catalogue/concern/ by
-                  npm run build:packs), their validation and the Vite plugin
-                  that serves and bundles them for the Hub and Studio
+                  npm run build:packs), their validation, the Vite plugin
+                  that serves and bundles them for the Hub, and a local Hub
+                  for tests
   node-files/     @radical/node-files: model folders on disk for Node (MCP, CLI)
 .radical/         The architecture model of radical.tools itself (model/), checked in CI; where its elements are built (radical.json), its sensors, Crucible
 infra/            Terraform: AWS S3 + CloudFront + Route53 + IAM (OIDC)

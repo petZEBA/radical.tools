@@ -13,6 +13,7 @@ import { NODE_COLORS, NODE_FG, TYPE_ICON_PATHS } from '@radical/common/c4'
 import { ConcernWizard } from './ConcernWizard'
 import { HubPackList } from './HubPackList'
 import { HubPackRow } from './HubPackRow'
+import { HubName, HubStatus } from './HubSource'
 import { ProjectProfile } from './ProjectProfile'
 import { adoptProfile, saveProjectProfile, useProjectProfile } from '../persistence/inspector'
 import { isReadOnlyDocument, READ_ONLY_NOTICE } from '../persistence/readOnly'
@@ -52,7 +53,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
 
   // Fetch on open (respects cache).
   useEffect(() => {
-    if (open) fetchConcepts()
+    if (open) void fetchConcepts()
   }, [open, fetchConcepts])
 
   // The packs being chosen from one list (HubPackList), asked for here; a
@@ -353,7 +354,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
             <div className="nw-eyebrow">
               {preselected
                 ? 'From the Hub link'
-                : `${concepts.length} concern pack${concepts.length === 1 ? '' : 's'}`}
+                : `${concepts.length} concern pack${concepts.length === 1 ? '' : 's'}`}<HubName />
             </div>
             <h2 className="nw-heading">{group ? group.label : 'All concern packs'}</h2>
             <p className="nw-help">
@@ -381,8 +382,8 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
           <div className="nw-body hi-body">
             {goneNote && <p className="hi-pick-note" role="status">{goneNote}{linked.length ? '' : ' These are the packs it has.'}</p>}
             {asksProfile && <ProjectProfile questions={questions} profile={profile} onSave={saveProfile} />}
-            {loading && <div className="nw-empty">Loading the Hub…</div>}
-            {error && <div className="nw-empty hi-error">{error}</div>}
+            {loading && !allConcepts.length && !error && <div className="nw-empty">Loading the Hub…</div>}
+            <HubStatus />
             {!loading && !error && concepts.length === 0 && (
               <div className="nw-empty">No concern pack matches{searchQuery.trim() ? ` “${searchQuery.trim()}”` : ''}{group ? ` in ${group.label}` : ''}.</div>
             )}

@@ -1,6 +1,5 @@
 import { expect, test } from '../../support/fixtures'
 import type { Page } from '@playwright/test'
-import { HUB_PORT } from '../../playwright.config'
 import { serializeToMdFolder } from '@radical/common/formats/mdFolder'
 import { builtInGovernanceMetamodel } from '@radical/common/metamodel'
 import type { C4Node, C4Relation, DiagramData } from '@radical/common/c4'
@@ -138,10 +137,6 @@ test('a link that names a repository opens its model', async ({ page, studio }) 
 
 test('packs and a profile from a Hub link are refused by a model read from GitHub, which says why (Hub packs refused by a GitHub model)', async ({ page, studio }) => {
   await github(page)
-  await page.route(/^https:\/\/hub\.radical\.tools\/hub\//, async (route) => {
-    const response = await route.fetch({ url: `http://localhost:${HUB_PORT}` + new URL(route.request().url()).pathname })
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'application/json' } })
-  })
   await page.goto(`/?hub=concern-secrets,concern-tests&profile=${encodeURIComponent('SIZE:team,USERS:public')}#/d/gh%3Aacme%2Fshop/m/viewer/v/all`)
   await studio.ready()
   const list = page.getByRole('dialog', { name: 'Add packs from the Hub' })
@@ -216,12 +211,15 @@ test('with a token, a push shows by itself within a minute', async ({ page, stud
   await page.addInitScript(() => { window.localStorage.setItem('radical-github-token', 'example-token') })
   const repository = await github(page)
   await page.clock.install()
+  const packs = page.waitForResponse(/\/hub\/v2\/index\.json/)
   await openShop(page, studio)
   await expect(page.locator('.insp-topbar .insp-verdict')).toHaveText('✖ 1 to fix')
   // With the token the files came many in one question, not one by one.
   expect(repository.asked.some((request) => request.startsWith('POST api.github.com/graphql'))).toBe(true)
   expect(repository.asked.some((request) => request.includes('raw.githubusercontent.com'))).toBe(false)
   const changed = repository.push(SHOP_FIXED)
+  // The Hub's list is in: a minute that passes at once would end a request under way.
+  await (await packs).finished()
   await page.clock.fastForward(61_000)
   await expect(page.locator('.toast-message', { hasText: `Read again from GitHub: ${changed} files changed.` })).toBeVisible()
   await expect(page.locator('.insp-topbar .insp-verdict')).toHaveText('✓ Nothing to fix')

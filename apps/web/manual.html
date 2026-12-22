@@ -811,6 +811,18 @@ npx @radicaltools/cli setup</code></pre>
           <li><strong>In Forge and over MCP</strong> — Radical Forge asks the project profile before and after its C4 stage and brings in the packs you keep; an agent sees the open concerns in <code>get_issues</code> and saves the profile with <code>set_project_profile</code>. A pack whose decision the model has is not brought in twice: the decision and its rules cover the new elements too. Over MCP, other answers for other elements make a second decision.</li>
           <li><strong>Models from before</strong> — what a model already imported stays as it is. A decision marked with the concern of an older pack counts for the pack that took its place (a CI/CD pipeline decision for <em>CI/CD</em>), so nothing is asked twice; a record that the older pack was not needed does not, since the practice may be. A link to an older pack opens the one that took its place, and says when there is none.</li>
         </ul>
+        <h3 id="own-hub">Your company's Hub</h3>
+        <p>A project has one Hub, and Studio, <code>radical check</code>, Radical Forge and your agent all read their packs from it. It is <a href="https://hub.radical.tools" target="_blank" rel="noopener">hub.radical.tools</a> until the repository names another one in <code>.radical/radical.json</code>:</p>
+<pre class="code"><code>{ "hub": "https://hub.example.com", "implements": [ … ] }</code></pre>
+        <p><em>Settings → Radical Hub…</em> in Studio, or <code>radical hub use https://hub.example.com</code>, writes it. Commit the file, and everyone in the project uses that Hub. A model kept in no repository takes the address from Studio's settings.</p>
+        <p>To make one, take the packs you want from ours, add your own, and put the folder on any web server your people can reach:</p>
+<pre class="code"><code>radical hub copy our-hub       # the packs of hub.radical.tools, to keep, change or delete
+radical hub build our-hub      # checks every pack and writes the list</code></pre>
+        <ul>
+          <li><strong>You accept it once.</strong> The texts of a pack go into your model and to your AI agent, so a Hub other than hub.radical.tools is read only after you agree: <em>Accept this Hub</em> in Studio, <code>radical hub trust</code> for the command line and the MCP server. In CI the entry in the repository is enough.</li>
+          <li><strong>When it is away</strong>, the packs read last are used, and the Inspector and <code>radical check</code> say from when they are. When none were ever read, they say that open decisions were not checked; they do not show an empty list as if all were decided.</li>
+          <li><strong>For Studio in the browser</strong> the server has to use https and allow <code>https://studio.radical.tools</code> to read it (the header <code>Access-Control-Allow-Origin</code>). The desktop app, VS Code and the command line do not need the header. A Hub behind a sign-in page is not supported yet.</li>
+        </ul>
         <div class="doc-tip">
           <strong>Good to know.</strong> A pack needs a metamodel with decisions and requirements, such as Radical. A decision that the concern does not apply settles it too, and is asked about no more.
         </div>

@@ -30,9 +30,7 @@
 
 import { fullScopeAnswers, PROFILE_GROUP, whyOff, type ScopeAnswers } from '@radical/common/concernScope'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 import {
   FORGE_ARRANGEMENTS,
   FORGE_STAGES,
@@ -117,11 +115,12 @@ import type { C4Node, C4Relation, DiagramData } from '@radical/common/c4'
 import type { Metamodel } from '@radical/common/metamodel'
 import { runPipeline } from '@radical/common/viewPipeline'
 import { buildGherkinFiles } from '@radical/common/formats/exportGherkin'
-import { docToConcept, type HubConceptSummary, type HubRadicalDoc } from '@radical/common/hubFormat'
+import { docToConcept, type HubRadicalDoc } from '@radical/common/hubFormat'
 import { alreadyProposed, answersProblem, bindProblem, buildConcernInsert, concernPacks, coverWithDecision, decisionStatus, decisionText, isConcernPack, leftToCheck, unanswered, type ConcernPack } from '@radical/common/concerns'
 import { sanitizeWireframeSvg } from '@radical/common/wireframe'
 import type { ForgeRunStatus } from '@radical/common/formats/forgeRunStatus'
-import { CATALOGUE_DIR, buildIndex, readCatalogue } from '@radical/hub-catalogue'
+import { checkedHub, hubKnown, hubNote, type HubReading } from '@radical/common/hubReader'
+import type { ProjectHub } from '@radical/node-files/projectHub'
 import { createBatchPlacer } from '@radical/layout/geometry'
 
 /** The stages only the user leaves out of a run over MCP (forge_skip_stage
@@ -451,17 +450,17 @@ interface ForgeRun {
   hubChecked: { beforeC4: boolean; afterC4: boolean }
 }
 
-/** The Hub catalogue the build copies next to the bundle (see tsup.config.ts);
- *  from source (tests) it is read where @radical/hub-catalogue keeps it. */
-function catalogueDir(): string {
-  const bundled = join(dirname(fileURLToPath(import.meta.url)), 'hub-catalogue')
-  return existsSync(bundled) ? bundled : CATALOGUE_DIR
-}
-
+/** The packs of the project's Hub, as last read for a call. */
 interface Catalogue {
-  summaries: HubConceptSummary[]
+  reading: HubReading
+  /** The documents of the packs, for bringing one in. */
   docs: Map<string, HubRadicalDoc>
 }
+
+/** The tools that compare the model with the Hub's packs, and of them those
+ *  that may bring one in. */
+const ASKS_HUB = new Set(['forge_complete_stage', 'forge_hub_check', 'forge_import_hub_concept', 'forge_finish', 'get_issues', 'set_project_profile'])
+const BRINGS_IN = new Set(['forge_hub_check', 'forge_import_hub_concept'])
 
 /** Gap between the existing model and an imported Hub concept. */
 const IMPORT_GAP = 120
@@ -561,8 +560,32 @@ export class Forge {
   private catalogue: Catalogue | null = null
 
   /** `checkConfig` reads the folder's check.json (null when it has none):
-   *  the Review stage and forge_finish check the model with it. */
-  constructor(private readonly checkConfig: () => Promise<CheckConfig | null> = async () => null) {}
+   *  the Review stage and forge_finish check the model with it. `project`:
+   *  the Hub the folder's repository names. */
+  constructor(private readonly checkConfig: () => Promise<CheckConfig | null> = async () => null, private readonly project?: Pick<ProjectHub, 'read' | 'pack'>) {}
+
+  /** Reads the project's Hub for a call of `name`, when it needs the packs
+   *  (within five minutes of the last reading, from memory). */
+  async readHub(name: string): Promise<void> {
+    if (!ASKS_HUB.has(name) || !this.project) return
+    const reading = await this.project.read()
+    const docs = new Map<string, HubRadicalDoc>()
+    if (BRINGS_IN.has(name)) {
+      // A pack that does not come is missing when it is asked for, no sooner.
+      await Promise.all(reading.concepts.map(({ id }) => this.project!.pack(id).then((doc) => { docs.set(id, doc) }, () => undefined)))
+    }
+    this.catalogue = { reading, docs }
+  }
+
+  /** What to tell of the Hub: that it was not read, or what was kept of it is used; '' with nothing to say. */
+  hubNote(): string {
+    return this.catalogue ? hubNote(checkedHub(this.catalogue.reading).hub) : ''
+  }
+
+  /** Whether the packs are known, so that no open concern means there is none. */
+  hubKnown(): boolean {
+    return hubKnown(this.catalogue?.reading)
+  }
 
   /** The stages of the run going on, for what a write tells the agent
    *  (changeFeedback): the one being generated and those done; undefined
@@ -582,27 +605,17 @@ export class Forge {
       views: Object.values(facade.getViews?.() ?? {}),
       ...(facade.getMetamodel?.() ? { metamodel: facade.getMetamodel!() } : {}),
     }
-    return formatForgeCheck(forgeModelCheck(data, await this.checkConfig(), { concerns: this.concernPacks() }), undefined, this.concernPacks(), this.run?.hub.scope)
+    return formatForgeCheck(forgeModelCheck(data, await this.checkConfig(), this.catalogue ? checkedHub(this.catalogue.reading) : {}), undefined, this.concernPacks(), this.run?.hub.scope)
   }
 
-  /** The catalogue's concern packs, for get_issues. */
+  /** The concern packs of the project's Hub, as readHub read them. */
   concernPacks(): ConcernPack[] {
-    return concernPacks(this.hub().summaries)
-  }
-
-  private hub(): Catalogue {
-    if (!this.catalogue) {
-      const entries = readCatalogue(catalogueDir())
-      this.catalogue = {
-        summaries: buildIndex(entries),
-        docs: new Map(entries.map(({ doc }) => [doc.hub.id, doc])),
-      }
-    }
-    return this.catalogue
+    return concernPacks(this.catalogue?.reading.concepts ?? [])
   }
 
   async call(name: string, input: unknown, ctx: ToolRunContext, facade: ModelFacade): Promise<ForgeResult> {
     const args = (input ?? {}) as Record<string, unknown>
+    await this.readHub(name)
     switch (name) {
       case 'forge_start': return this.start(args, ctx, facade)
       case 'forge_clarify': return this.clarify(args)
@@ -1137,7 +1150,9 @@ export class Forge {
 
   private importConcept(args: Record<string, unknown>, facade: ModelFacade): ForgeResult {
     if (typeof args.conceptId !== 'string' || !args.conceptId) return fail('forge_import_hub_concept: conceptId is required')
-    const doc = this.hub().docs.get(args.conceptId)
+    if (!this.hubKnown()) return fail(`forge_import_hub_concept: ${this.hubNote()}`)
+    const doc = this.catalogue?.docs.get(args.conceptId)
+    if (!doc && this.concernPacks().some((p) => p.id === args.conceptId)) return fail(`forge_import_hub_concept: the pack "${args.conceptId}" was not read from the Hub; try again`)
     if (!doc) return fail(`forge_import_hub_concept: no Hub concern pack "${args.conceptId}"`)
     const concept = docToConcept(doc)
     const answers = args.answers ?? {}
@@ -1252,6 +1267,10 @@ export class Forge {
       return ok('Not yet: the Hub is checked before the C4 stage and after it; the stages before C4 model what the system does. Go on with the next stage (forge_clarify).', { readOnly: true })
     }
     const markChecked = (): void => { if (c4Done) run.hubChecked.afterC4 = true; else run.hubChecked.beforeC4 = true }
+    if (!this.hubKnown()) {
+      // The run is not held up for a Hub that is away; the decisions stay open, and are said to be.
+      return ok(`${this.hubNote()} Tell the user. Call forge_hub_check again when the Hub can be read, or go on with the run: get_issues and radical check list the open decisions then.`, { readOnly: true, commit: markChecked })
+    }
     const packs = this.concernPacks()
     const metamodel = facade.getMetamodel?.()
     const plan = planHubCheck(packs, facade.getNodes(), facade.getRelations(), metamodel, run.hub)
@@ -1317,6 +1336,8 @@ export class Forge {
       const problem = answersProblem(c.pack, answersArg[c.pack.id] ?? {})
       if (problem) return fail(`forge_hub_check: ${c.pack.id}: ${problem}`)
     }
+    const unread = bring.filter((c) => !this.catalogue!.docs.has(c.pack.id))
+    if (unread.length) return fail(`forge_hub_check: ${unread.map((c) => `"${c.pack.id}"`).join(', ')} ${unread.length === 1 ? 'was' : 'were'} not read from the Hub; try again`)
     const data = facade.toDiagramData()
     const roots = data.nodes.filter((n) => !n.parentId)
     let top = roots.length ? Math.max(...roots.map((n) => n.y + n.height)) + IMPORT_GAP : 0
@@ -1326,7 +1347,7 @@ export class Forge {
     const had: string[] = []
     let covered = 0
     for (const c of bring) {
-      const concept = docToConcept(this.hub().docs.get(c.pack.id)!)
+      const concept = docToConcept(this.catalogue!.docs.get(c.pack.id)!)
       const bindTo = c.openFor.length ? concernBindTargets(c.pack, modelNodes, facade.getRelations(), metamodel) : []
       const waiting = alreadyProposed(c.pack, modelNodes)
       if (waiting) { had.push(`${c.pack.name}: ${waiting}.`); continue }

@@ -5042,6 +5042,43 @@
       "tools/ci/hubCatalogue.test.mjs › The deploy writes one catalogue version › the catalogue goes to the address of this version, and nothing an older app reads is written or deleted",
       "packages/hub-catalogue/tests/address.test.ts › the catalogue's address › names a version, and a build holds the catalogue there and nowhere else",
       "packages/ui/tests/hubOwnCatalogue.test.ts › the catalogue a build reads › is the one beside it in the Hub, and the Hub's in Studio"
+    ] },
+    { "element": "2d386851-efef-4fb7-b596-313b8301a6f1", "name": "A company's Hub used by every tool", "tests": [
+      "apps/e2e/tests/studio/hub-address.spec.ts › a company's Hub named by the repository is read once accepted, and gives the Inspector and the import its pack alone",
+      "apps/e2e/tests/studio/hub-address.spec.ts › a model kept in the browser takes the Hub of Studio's settings",
+      "apps/cli/src/hub.test.ts › radical check and the Hub › reads a Hub nobody accepted only after radical hub trust, and in CI at once",
+      "apps/mcp/src/projectHub.test.ts › the MCP server and the project's Hub › names the company's pack and none of ours, brings it in, and uses what it kept when the Hub is away"
+    ] },
+    { "element": "9e01fd80-d9db-4306-b08d-f1374b4d47e6", "name": "An address that is no Hub's", "tests": [
+      "apps/e2e/tests/studio/hub-address.spec.ts › an address that is no Hub's is refused, naming the file, and corrected in Studio",
+      "apps/cli/src/hub.test.ts › radical hub › writes the address into radical.json, accepts it, and refuses one that is no Hub's",
+      "packages/common/tests/hubReader.test.ts › the address of a Hub › of radical.json is refused when it is no Hub's, naming the file, and written back as it was"
+    ] },
+    { "element": "379d34b3-5881-428d-84be-ab16b65dbab0", "name": "A new pack without a release", "tests": [
+      "apps/cli/src/hub.test.ts › radical check and the Hub › finds a pack added to the Hub the next time it runs",
+      "packages/common/tests/hubReader.test.ts › reading a Hub › reads the list and its packs, and asks again after five minutes"
+    ] },
+    { "element": "fcfb7650-f885-40bb-bbff-c67aa0ebfdf8", "name": "The Hub away, its packs kept", "tests": [
+      "apps/e2e/tests/studio/hub-address.spec.ts › a Hub that is away: said with nothing kept, and its kept packs used, with their time, once it was read",
+      "apps/cli/src/hub.test.ts › radical check and the Hub › uses the packs it read last when the Hub is away, and says from when",
+      "packages/common/tests/hubReader.test.ts › reading a Hub › uses what was kept when the Hub is away, with its time, in another program too"
+    ] },
+    { "element": "4c4ce6be-b9cd-4e03-a933-55befde33aff", "name": "The Hub away, nothing kept", "tests": [
+      "apps/e2e/tests/studio/hub-address.spec.ts › a Hub that is away: said with nothing kept, and its kept packs used, with their time, once it was read",
+      "apps/cli/src/hub.test.ts › radical check and the Hub › says open decisions were not checked with nothing kept: an error where they are one, and no baseline lowered",
+      "apps/mcp/src/projectHub.test.ts › the MCP server and the project's Hub › says open decisions were not checked when the Hub was never read, and Forge goes on"
+    ] },
+    { "element": "1e9cfa00-57b8-4aa1-9c49-57ebc3a95cbe", "name": "A stranger's Hub in a cloned repository", "tests": [
+      "apps/e2e/tests/studio/hub-address.spec.ts › a company's Hub named by the repository is read once accepted, and gives the Inspector and the import its pack alone",
+      "apps/cli/src/hub.test.ts › radical check and the Hub › reads a Hub nobody accepted only after radical hub trust, and in CI at once",
+      "apps/mcp/src/projectHub.test.ts › the MCP server and the project's Hub › reads a Hub nobody accepted on this computer only once it is accepted",
+      "packages/common/tests/hubReader.test.ts › reading a Hub › fetches nothing from a Hub nobody accepted, and never asks about ours"
+    ] },
+    { "element": "5add6edb-8dd5-4987-b64c-88159d7f2030", "name": "A Hub made from a folder", "tests": [
+      "apps/cli/src/hub.test.ts › radical hub › copies the packs of a Hub, builds a folder into one, and names a pack with a mistake"
+    ] },
+    { "element": "c2a42b90-f513-47b0-8e23-77944c51b288", "name": "One reader of the Hub", "tests": [
+      "tools/ci/oneHub.test.mjs"
     ] }
   ]
 }

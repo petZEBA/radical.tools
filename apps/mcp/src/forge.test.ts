@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { hubEnv } from '@radical/hub-catalogue/testHub'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, dirname, basename } from 'node:path'
@@ -30,6 +31,7 @@ async function connect(nodes: Parameters<typeof serializeToMdFolder>[0]['nodes']
   }
   const client = new Client({ name: 'radical-test', version: '1.0.0' })
   await client.connect(new StdioClientTransport({
+    env: hubEnv(),
     command: process.execPath,
     args: [join(import.meta.dirname, '../dist/index.js'), '--folder', folder],
   }))

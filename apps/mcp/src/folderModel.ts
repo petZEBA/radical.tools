@@ -11,6 +11,7 @@ import { MdFolderSession, mergeMdFolderFiles } from '@radical/common/formats/mdF
 import { mergeNotices } from '@radical/common/modelMerge'
 import { builtInC4Metamodel, builtInGovernanceMetamodel, composeEarsSentence, requirementStatePhrase, validateModel, type Issue, type Metamodel } from '@radical/common/metamodel'
 import { diskFolderStorage } from '@radical/node-files/diskFolderStorage'
+import { ProjectHub } from '@radical/node-files/projectHub'
 import { modelChangesSince } from '@radical/node-files/gitModel'
 import { readEditorStateFile, writeAssayRunFile, writeEditorStateFile, writeForgeRunFile } from '@radical/node-files/selectionFile'
 import { SELECTION_FILE, parseSelection } from '@radical/common/formats/canvasSelection'
@@ -384,7 +385,8 @@ function settleViewFolds(before: DiagramData, after: DiagramData): void {
 export class FolderModel {
   private readonly tempIds = new Map<string, string>()
   // The Review stage and forge_finish check the model with the folder's check.json.
-  private readonly forge = new Forge(() => this.checkConfig())
+  private readonly forge = new Forge(() => this.checkConfig(), { read: () => this.projectHub.read(), pack: (id) => this.projectHub.pack(id) })
+  private readonly projectHub: ProjectHub
 
   /** The folder's check.json, null when it has none (or it does not parse:
    *  radical check then fails on it before the model). */
@@ -405,6 +407,8 @@ export class FolderModel {
   /** The concerns the model has not settled and the decisions bound to nothing; `brief`, a line each; `concept`, one pack only. */
   private openConcerns(data: DiagramData, mm: Metamodel | undefined, profile: ScopeAnswers | undefined, brief = false, concept?: string): string[] {
     if (!holdsConcerns(mm)) return []
+    // Not read is not nothing to decide (ADR Not checked is not passed).
+    if (!this.forge.hubKnown()) return ['', this.forge.hubNote()]
     const byId = <T extends { id: string }>(items: T[]) => Object.fromEntries(items.map((x) => [x.id, x]))
     const nodes = byId(data.nodes)
     const relations = byId(data.relations)
@@ -412,7 +416,8 @@ export class FolderModel {
     const named = (id: string) => `${nodes[id].label} (${id})`
     const unbound = unboundDecisions(packs, nodes, relations, mm).filter((u) => !concept || u.pack?.id === concept)
     const open = concernStatuses(packs, nodes, relations, profile).filter((s) => s.open.length && (!concept || s.pack.id === concept))
-    const about = concept ? [] : ['', ...profileLines(packs, profile, !!open.length)]
+    const note = this.forge.hubNote()
+    const about = concept ? [] : [...(note ? ['', note] : []), '', ...profileLines(packs, profile, !!open.length)]
     if (brief) {
       return [
         ...about,
@@ -457,6 +462,7 @@ export class FolderModel {
 
   private constructor(folder: string, private readonly preset: PresetName, metamodel: Metamodel | undefined) {
     this.folder = folder
+    this.projectHub = new ProjectHub(folder)
     this.assay = new Assay(folder, () => mappingRoot(folder))
     this.tools = buildTools(metamodel)
     this.metamodelKey = JSON.stringify(metamodel)
@@ -568,6 +574,8 @@ export class FolderModel {
    *  packs they switch on. */
   private async setProfile(answers: unknown): Promise<{ ok: boolean; text: string }> {
     if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return { ok: false, text: 'set_project_profile: answers must map question keys to answers' }
+    await this.forge.readHub('set_project_profile')
+    if (!this.forge.hubKnown()) return { ok: false, text: `set_project_profile: the profile's questions come from the Hub. ${this.forge.hubNote()}` }
     const packs = this.forge.concernPacks()
     const questions = packs.find((p) => p.concern.scope)?.concern.scope?.questions ?? []
     const problem = profileProblem(questions, answers as Record<string, unknown>)
@@ -1026,6 +1034,7 @@ export class FolderModel {
         const { concerns = 'full', concept } = (input ?? {}) as { concerns?: unknown; concept?: unknown }
         if (!['full', 'brief', 'none'].includes(concerns as string)) return { ok: false, text: 'get_issues: concerns must be full, brief or none' }
         if (concept !== undefined && typeof concept !== 'string') return { ok: false, text: 'get_issues: concept must be a conceptId' }
+        if (concerns !== 'none' && holdsConcerns(mm)) await this.forge.readHub(name)
         return { ok: true, text: [text, ...(concerns === 'none' ? [] : this.openConcerns(data, mm, (await this.checkConfig())?.profile, concerns === 'brief' && concept === undefined, concept))].join('\n') }
       }
       if (name === 'set_project_profile') return await this.setProfile((input as { answers?: unknown } | undefined)?.answers)

@@ -1,6 +1,6 @@
 // ─── Hub catalogue Vite plugin ───────────────────────────────────────────────
 //
-// Serves and bundles the catalogue under the address the apps read it from
+// Serves and bundles the catalogue in the Hub's site, under the address the tools read it from
 // (HUB_DIR, which names the catalogue's version):
 //
 //   hub/v2/<category>/<id>.radical — the concept documents themselves

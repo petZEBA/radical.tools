@@ -1,5 +1,4 @@
 import { test, expect, fixture, DOC_ID } from '../../support/fixtures'
-import { HUB_PORT } from '../../playwright.config'
 
 // Import from the Hub into an existing model. Studio reads the catalogue
 // from hub.radical.tools; served here from this build's Hub.
@@ -14,16 +13,6 @@ async function packWizard(page: import('@playwright/test').Page, name: string): 
     .getByRole('button', { name: 'Add to Model' }).click()
   return page.getByTestId('concern-wizard')
 }
-
-test.beforeEach(async ({ page }) => {
-  await page.route(/^https:\/\/hub\.radical\.tools\/hub\//, async (route) => {
-    const local = `http://localhost:${HUB_PORT}` + new URL(route.request().url()).pathname
-    const response = await route.fetch({ url: local })
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-type': 'application/json' } })
-  })
-})
-// A test may end while pack files are still on their way.
-test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }) })
 
 test('a concept added from a Hub link in Viewer reaches the model', async ({ page, studio }) => {
   // The Hub's link lands in Viewer, a perspective for looking: Add to Model

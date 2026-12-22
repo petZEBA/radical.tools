@@ -105,11 +105,12 @@ The package is published under the `radicaltools` npm organization. The earlier
 Trusted Publishing settings do not transfer to `@radicaltools/mcp`. Switching
 clients requires replacing the package name in their `npx` configuration.
 
-The package contains only its ESM build, the Hub catalogue, this README, its
-manifest and the MIT license. The four private `@radical/*` workspaces are build
+The package contains only its ESM build, this README, its manifest and the MIT
+license. Concern packs are read from the project's Hub: hub.radical.tools, or
+the one `"hub"` in `.radical/radical.json` names. The four private `@radical/*` workspaces are build
 dependencies bundled by tsup; users install only the MCP SDK and ELK.js as runtime
 dependencies. `prepack` builds from source, clears old build output and copies
-the catalogue and root license. The MCP handshake, `get_model_summary` and
+the root license. The MCP handshake, `get_model_summary` and
 `radical-mcp --version` report the product version, with the commit it was built
 from unless the build is the release tagged `v<version>` (`0.3.0+1a2b3c4`).
 
@@ -126,7 +127,8 @@ npm run test:package -w ./apps/mcp -- --out-dir ../../release
 The last command builds and packs the package, installs it with production
 dependencies in a temporary project outside this repository, then starts its
 installed executable over stdio. It checks the handshake, disk writes and reload,
-Smart Layout's lazy-loaded chunks, and Forge's bundled Hub catalogue. Only after
+Smart Layout's lazy-loaded chunks, and Forge's Hub check against this repository's
+catalogue, served on this computer. Only after
 those checks pass does it copy the verified tarball into `release/`. The same
 check runs on Linux and Windows with Node 20 and 24 in CI.
 
