@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -92,7 +91,8 @@ async function nameHub(folder: string, target: string, io: Io): Promise<number> 
   if (hub === null) { io.err(`${target} is no Hub's address: it has to be ${HUB_ADDRESS_RULE}.`); return 2 }
   const { file } = await repositoryFileOf(folder)
   const where = relative(io.cwd, file) || REPOSITORY_FILE
-  const repository: RepositoryFile = existsSync(file) ? parseRepositoryFile(await readFile(file, 'utf8'), where) : { implements: [], verifies: [] }
+  const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error })
+  const repository: RepositoryFile = text === null ? { implements: [], verifies: [] } : parseRepositoryFile(text, where)
   const { hub: _before, ...rest } = repository
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, serializeRepositoryFile({ ...rest, ...(hub ? { hub } : {}) } as RepositoryFile))

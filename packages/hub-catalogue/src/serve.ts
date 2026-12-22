@@ -5,7 +5,7 @@
 // radical hub build. Any web server does the same for a company.
 
 import { createServer, type Server } from 'node:http'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { HUB_DIR, HUB_INDEX_FILE } from '@radical/common/hubFormat'
@@ -27,7 +27,9 @@ export async function serveHub(folder?: string, port = 0): Promise<ServedHub> {
     const send = (body: string | Buffer) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(body) }
     if (index && url === `/${HUB_DIR}/${HUB_INDEX_FILE}`) return send(index)
     const path = resolve(join(root, folder ? url : url.replace(`/${HUB_DIR}/`, '/')))
-    if ((folder || url.startsWith(`/${HUB_DIR}/`)) && path.startsWith(root + sep) && existsSync(path) && statSync(path).isFile()) return send(readFileSync(path))
+    if ((folder || url.startsWith(`/${HUB_DIR}/`)) && path.startsWith(root + sep)) {
+      try { return send(readFileSync(path)) } catch { /* no such file */ }
+    }
     res.statusCode = 404
     res.end()
   })
