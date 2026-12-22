@@ -41,6 +41,11 @@ describe('the project profile', () => {
   it('gives a prototype, an internal tool, a small shop and a large system the packs each needs (Packs fitted to four projects)', () => {
     expect(on(PROTOTYPE)).toEqual(['dependencies', 'secrets'])
     expect(on({ ...PROTOTYPE, DATA: 'personal' })).toEqual(expect.arrayContaining(PROTECTION))
+    // A trial that may be thrown away needs no speed limit and no sessions with people; those who use it need to be able to.
+    const trial = { ...PROTOTYPE, USERS: 'public', API: 'yes' }
+    expect(on(trial)).toContain('accessibility')
+    expect(on(trial).filter((id) => id === 'performance' || id === 'usability')).toEqual([])
+    expect(on({ ...trial, SIZE: 'small' })).toEqual(expect.arrayContaining(['performance', 'usability']))
     expect(on(INTERNAL)).toEqual(['authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption', 'integrations', 'module-boundaries', 'secrets', 'technology-stack', 'tests', 'untrusted-input'])
     expect(on(SHOP)).toEqual([
       'accessibility', 'authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption',

@@ -10,7 +10,7 @@ const spec: PackSpec = {
   applyTo: 'target',
   why: 'people use its pages without training, so how they find their way has to be decided.',
   on: [
-    { USERS: ['public'] },
+    { SIZE: ['small', 'team', 'teams'], USERS: ['public'] },
   ],
   practice: 'People reach their goal without training. Every page works the same way: one navigation, one name for each thing, and errors that say what to do. The main tasks are tried by {{WHO}}.',
   words: ['UX', 'navigation', 'links', 'user testing', 'error messages', 'heuristics', 'ISO 9241'],

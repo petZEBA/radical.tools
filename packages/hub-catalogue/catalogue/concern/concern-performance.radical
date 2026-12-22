@@ -168,11 +168,21 @@
         ],
         "when": [
           {
+            "SIZE": [
+              "small",
+              "team",
+              "teams"
+            ],
             "USERS": [
               "public"
             ]
           },
           {
+            "SIZE": [
+              "small",
+              "team",
+              "teams"
+            ],
             "API": [
               "yes"
             ]

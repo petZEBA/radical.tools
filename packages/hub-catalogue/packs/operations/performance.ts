@@ -11,8 +11,8 @@ const spec: PackSpec = {
   applyTo: 'target',
   why: 'people or other systems wait for its answers, so how fast is fast enough has to be decided.',
   on: [
-    { USERS: ['public'] },
-    { API: ['yes'] },
+    { SIZE: ['small', 'team', 'teams'], USERS: ['public'] },
+    { SIZE: ['small', 'team', 'teams'], API: ['yes'] },
   ],
   practice: 'We keep a speed limit for {{PAGES}}, and notice when it is broken. 95 of 100 API responses take at most {{API_MS}} ms.',
   words: ['speed', 'response time', 'latency', 'Web Vitals', 'LCP', 'INP', 'CLS', 'Lighthouse', 'load test'],
