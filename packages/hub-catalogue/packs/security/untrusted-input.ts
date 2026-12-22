@@ -42,8 +42,8 @@ const spec: PackSpec = {
     {
       id: 'limit',
       label: 'No endless tries',
-      rule: 'Over {{LIMIT}} requests a minute, files such as images aside, the caller gets a 429. After 5 failed sign-ins in 15 minutes the next ones are slowed down.',
-      measured: 'A test sends one request over the limit, and a sixth wrong password.',
+      rule: 'Over {{LIMIT}} requests a minute, files such as images aside, the caller gets a 429. Where people sign in, the next tries after 5 failed ones in 15 minutes are slowed down.',
+      measured: 'A test sends one request over the limit and, where people sign in, a sixth wrong password.',
       tested: true,
       characteristic: 'security',
       holistic: true,

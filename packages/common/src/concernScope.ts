@@ -56,9 +56,11 @@ export interface ScopeAnswerRule { when: ScopeCondition; answers: Record<string,
 /** A group's answers, by question key (option values). */
 export type ScopeAnswers = Record<string, string>
 
-/** The answers with each question left unanswered at its default. */
+/** The answers with each question left unanswered, or given an answer it does
+ *  not have, at its default. A misspelt answer otherwise met no pack's rule
+ *  and switched every pack off. */
 export const fullScopeAnswers = (questions: ScopeQuestion[], answers: ScopeAnswers | undefined): ScopeAnswers =>
-  Object.fromEntries(questions.map((q) => [q.key, answers?.[q.key] ?? q.default]))
+  Object.fromEntries(questions.map((q) => [q.key, q.options.find((o) => o.value === answers?.[q.key])?.value ?? q.default]))
 
 const holds = (condition: ScopeCondition, answers: ScopeAnswers): boolean =>
   Object.entries(condition).every(([key, values]) => values.includes(answers[key]))
@@ -124,15 +126,21 @@ export function parseProfile(text: string | null | undefined): ScopeAnswers | un
   return pairs.length ? Object.fromEntries(pairs) as ScopeAnswers : undefined
 }
 
-/** Why the answers are none of the profile's, or null. */
-export function profileProblem(questions: ScopeQuestion[], answers: Record<string, unknown>): string | null {
-  for (const [key, value] of Object.entries(answers)) {
+/** Every answer that is none of the profile's, in words. */
+export const profileProblems = (questions: ScopeQuestion[], answers: Record<string, unknown>): string[] =>
+  Object.entries(answers).flatMap(([key, value]) => {
     const q = questions.find((x) => x.key === key)
-    if (!q) return `the project profile has no question ${key}; it asks ${questions.map((x) => x.key).join(', ')}`
-    if (!q.options.some((o) => o.value === value)) return `"${String(value)}" is not an answer to ${key}; it is one of ${q.options.map((o) => o.value).join(', ')}`
-  }
-  return null
-}
+    if (!q) return [`the project profile has no question ${key}; it asks ${questions.map((x) => x.key).join(', ')}`]
+    return q.options.some((o) => o.value === value) ? [] : [`"${String(value)}" is not an answer to ${key}; it is one of ${q.options.map((o) => o.value).join(', ')}`]
+  })
+
+/** Why the answers are none of the profile's, or null. */
+export const profileProblem = (questions: ScopeQuestion[], answers: Record<string, unknown>): string | null =>
+  profileProblems(questions, answers)[0] ?? null
+
+/** Those of the answers the profile has, the rest left out. */
+export const knownAnswers = (questions: ScopeQuestion[], answers: ScopeAnswers): ScopeAnswers =>
+  Object.fromEntries(Object.entries(answers).filter(([key, value]) => !profileProblems(questions, { [key]: value }).length))
 
 /** The pack answers the scope answers propose: of each rule that holds, in
  *  order, the answers not yet set. */

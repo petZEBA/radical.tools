@@ -1392,6 +1392,10 @@ describe('get_issues', () => {
     await model.call('set_project_profile', { answers: { USERS: 'public' } })
     expect(JSON.parse(await readFile(join(folder, 'check.json'), 'utf8')).profile).toMatchObject({ SIZE: 'team', USERS: 'public' })
     expect((await model.call('get_issues', { concerns: 'brief' })).text).toContain('(conceptId concern-accessibility)')
+    // What a hand wrote wrong in check.json gives way when an answer is saved (Misspelt profile answer).
+    await writeFile(join(folder, 'check.json'), '{ "profile": { "SIZE": "Team", "TEAM": "big", "USERS": "public" } }')
+    await model.call('set_project_profile', { answers: { API: 'yes' } })
+    expect(JSON.parse(await readFile(join(folder, 'check.json'), 'utf8')).profile).toEqual({ SIZE: 'small', USERS: 'public', DATA: 'none', API: 'yes', DOWNTIME: 'day' })
   })
 
   it('a Forge run started after the profile was saved still gets the strict gate, with the profile', async () => {
@@ -1441,6 +1445,11 @@ describe('get_issues', () => {
     const bound = (await model.call('get_issues', {})).text
     expect(bound).not.toContain('Unbound decisions')
     expect(bound).not.toContain('- Authentication (conceptId concern-authentication)')
+
+    // One decided under an older pack's concern is bound too, not imported again.
+    await add('add_node', { tempId: 'tenants', type: 'adr', label: 'One database a tenant', properties: { status: 'accepted', concern: 'tenant-isolation' } })
+    const older = (await model.call('get_issues', { concept: 'concern-authorization' })).text
+    expect(older).toContain('Already imported, not bound: ADR "One database a tenant"')
   })
 })
 

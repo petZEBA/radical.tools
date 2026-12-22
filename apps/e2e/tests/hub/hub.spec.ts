@@ -150,6 +150,8 @@ test('a question that asks for a number is answered by typing it, and an empty f
   await field.fill('30')
   await field.press('Enter')
   await expect(wiki).toContainText('is replaced within 30 days of the fix')
+  // Enter takes the answer and leaves the reader in the field.
+  await expect(field).toBeFocused()
   await field.fill('')
   await field.blur()
   await expect(field).toHaveValue('14')
@@ -325,6 +327,7 @@ test('five answers on the first page say which packs a project needs, and the li
   expect(names).toContain('Accessibility')
   expect(names).toContain('Tests')
   expect(names).not.toContain('Audit trail')
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
   await expect(mine.getByRole('heading', { name: `${names.length} of ${all.length} packs are on` })).toBeVisible()
   await expect(page).toHaveURL(/#\/for\/SIZE%3Ateam%2CUSERS%3Apublic%2CDATA%3Apersonal/)
   await studio.settle()
@@ -351,6 +354,8 @@ test('five answers on the first page say which packs a project needs, and the li
   await listIsMine()
   await page.reload()
   await listIsMine()
+  // In a new tab a pack has the answers too.
+  await expect(page.locator('.hub-card-name', { hasText: /^CI\/CD$/ })).toHaveAttribute('href', /#\/c\/concern-ci-cd\/for\/SIZE%3Ateam%2CUSERS%3Apublic/)
   // A pack opens on what the answers propose: a team, so a second person approves.
   await page.locator('.hub-card-name', { hasText: /^CI\/CD$/ }).click()
   await expect(page.getByRole('radio', { name: /a second person has approved it/ })).toBeChecked()
@@ -380,6 +385,37 @@ test('a concept link followed inside the Hub opens that concept', async ({ page,
   await page.goto(`/#/c/${CONCEPT}/v/canvas`)
   await studio.until(studio.nodes)
   await expect(page).toHaveURL(new RegExp(`#/c/${CONCEPT}`))
+})
+
+test('a link to an older pack opens the one that took its place, and one nothing took the place of is named over the catalogue (Old pack link followed)', async ({ page, studio }) => {
+  const all = await catalogue(page)
+  await page.goto('/#/c/concern-retention')
+  await studio.until(page.getByRole('dialog', { name: 'Personal data' }))
+  await expect(page).toHaveURL(/#\/c\/concern-personal-data/)
+  for (const [link, name] of [['c/concern-eu-dora', 'eu dora'], ['cat/operability', 'operability']]) {
+    await page.goto(`/?${name.length}#/${link}`)
+    await studio.until(page.getByText(`The Hub no longer has “${name}”.`))
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('.hub-card')).toHaveCount(all.length)
+    await expect(page).toHaveURL(/#\/browse$/)
+  }
+  // Said until the reader goes on.
+  await page.locator('.hub-card-name', { hasText: /^Secrets$/ }).click()
+  await studio.until(page.getByRole('dialog', { name: 'Secrets' }))
+  await expect(page.getByText('The Hub no longer has')).toHaveCount(0)
+})
+
+test('the same address reported again leaves an open pack in its mode, with its answers (Back leaves an open pack as it is)', async ({ page, studio }) => {
+  await page.goto('/#/c/concern-dependencies/v/wiki/for/SIZE%3Ateam')
+  const field = page.getByRole('complementary', { name: 'Answers' }).getByRole('spinbutton').first()
+  await studio.until(field)
+  await field.fill('30')
+  await field.press('Enter')
+  await expect(page.locator('.wiki-page')).toContainText('within 30 days')
+  await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate')); window.dispatchEvent(new HashChangeEvent('hashchange')) })
+  await studio.advance(500)
+  await expect(page.locator('.wiki-page')).toContainText('within 30 days')
+  await expect(field).toHaveValue('30')
 })
 
 test('an unknown concept link falls back to the catalogue', async ({ page, studio }) => {

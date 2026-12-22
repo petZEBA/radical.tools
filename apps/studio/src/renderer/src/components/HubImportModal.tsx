@@ -6,7 +6,7 @@ import { useInspectorNav } from '../navigation'
 import { editsModel, useDiagramStore } from '@radical/ui/store/diagramStore'
 import { useDialogFocus } from './dialogKeys'
 import { conceptMatches } from '@radical/common/hubFormat'
-import { CONCERN_GROUPS, decisionMade, isConcernPack, metamodelProblem, packIsOn } from '@radical/common/concerns'
+import { CONCERN_GROUPS, decisionMade, goneFromHub, isConcernPack, linkedPacks, metamodelProblem, packIsOn } from '@radical/common/concerns'
 import type { ScopeAnswers } from '@radical/common/concernScope'
 import { categoryTheme, hubGroupOf } from '@radical/ui/types/hubTheme'
 import { NODE_COLORS, NODE_FG, TYPE_ICON_PATHS } from '@radical/common/c4'
@@ -15,6 +15,7 @@ import { HubPackList } from './HubPackList'
 import { HubPackRow } from './HubPackRow'
 import { ProjectProfile } from './ProjectProfile'
 import { adoptProfile, saveProjectProfile, useProjectProfile } from '../persistence/inspector'
+import { isReadOnlyDocument, READ_ONLY_NOTICE } from '../persistence/readOnly'
 import { importConcernPackIntoDiagram, importConcernPacksIntoDiagram, placesFor, type PackToAdd } from '../hub/importConcept'
 import { keysOnTop } from '@radical/ui/components/keysHere'
 
@@ -58,10 +59,11 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
   // Hub link with several opens on it.
   const [adding, setAdding] = useState<HubConceptSummary[] | null>(null)
   const allConcepts = useHubStore((s) => s.concepts)
-  const linked = useMemo(
-    () => (preselectedIds ?? []).map((id) => allConcepts.find((c) => c.id === id)).filter((c): c is HubConceptSummary => !!c && isConcernPack(c)),
-    [preselectedIds, allConcepts],
-  )
+  // An older pack's link is the pack that took its place; one nothing took
+  // the place of is said, and alone it shows the catalogue.
+  const { found: linked, gone } = useMemo(() => linkedPacks(preselectedIds ?? [], allConcepts.filter(isConcernPack)), [preselectedIds, allConcepts])
+  const asked = !!preselectedIds?.length && (!allConcepts.length || linked.length > 0)
+  const goneNote = allConcepts.length ? goneFromHub(gone) : ''
   // While the catalogue is on its way, how many of the link's packs it has is not known.
   const linkList = (preselectedIds?.length ?? 0) > 1 && !error && (linked.length > 1 || !allConcepts.length)
   const listing = adding ?? (linkList ? linked : null)
@@ -84,15 +86,13 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
   const concepts = useMemo(() => {
     if (!open) return []
     const all = filteredConcepts()
-    if (!preselectedIds || preselectedIds.length === 0) return all
-    const idSet = new Set(preselectedIds)
-    return all.filter((c) => idSet.has(c.id))
-  }, [open, loading, filteredConcepts, activeCategory, searchQuery, preselectedIds])
+    return asked ? all.filter((c) => linked.some((l) => l.id === c.id)) : all
+  }, [open, loading, filteredConcepts, activeCategory, searchQuery, asked, linked])
 
   // How many packs each group holds for the search typed (the side list's
   // counts): the store's search, every group.
   const groupCounts = useMemo(() => {
-    const idSet = preselectedIds?.length ? new Set(preselectedIds) : null
+    const idSet = asked ? new Set(linked.map((c) => c.id)) : null
     const counts: Record<string, number> = { all: 0 }
     for (const c of useHubStore.getState().concepts) {
       if (idSet && !idSet.has(c.id)) continue
@@ -102,7 +102,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
       counts[g] = (counts[g] ?? 0) + 1
     }
     return counts
-  }, [open, loading, searchQuery, preselectedIds])
+  }, [open, loading, searchQuery, asked, linked])
 
   // A concern pack being answered (ConcernWizard).
   const [concernConcept, setConcernConcept] = useState<HubConcept | null>(null)
@@ -123,12 +123,12 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
   // its packs itself, so it asks nothing.
   const profile = useProjectProfile()
   const questions = useMemo(() => allConcepts.find((c) => c.concern?.scope)?.concern?.scope?.questions ?? [], [allConcepts])
-  const asksProfile = !preselectedIds?.length && questions.length > 0
+  const asksProfile = !asked && questions.length > 0
   const saveProfile = useCallback((next: ScopeAnswers) => {
-    saveProjectProfile(next).catch((error: unknown) => {
+    saveProjectProfile(next, questions).catch((error: unknown) => {
       useDiagramStore.getState().pushNotification(`The project profile could not be saved: ${(error as Error).message}`, 'error')
     })
-  }, [])
+  }, [questions])
 
   // Said on the list of the link's packs, where a message in the corner
   // would lie over its buttons; beside a single pack's wizard, in a message.
@@ -137,7 +137,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
   const adopted = useRef(false)
   useEffect(() => {
     if (!open) { adopted.current = false; setNote('') }
-    if (!open || !linkProfile || !questions.length || adopted.current) return
+    if (!open || !linkProfile || !questions.length || adopted.current || isReadOnlyDocument()) return
     adopted.current = true
     const { pushNotification } = useDiagramStore.getState()
     adoptProfile(linkProfile, questions).then(
@@ -195,6 +195,15 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
     [loadConcept],
   )
 
+  // Beside the wizard of the link's one pack, too, in a message.
+  const saidGone = useRef(false)
+  useEffect(() => {
+    if (!open) { saidGone.current = false; return }
+    if (!goneNote || linked.length !== 1 || saidGone.current) return
+    saidGone.current = true
+    useDiagramStore.getState().pushNotification(goneNote, 'info')
+  }, [open, goneNote, linked])
+
   // Opened for one concern pack (a Hub link, or the Inspector's concern
   // finding with its element): straight to its wizard once the catalogue is in.
   const autoOpened = useRef(false)
@@ -218,13 +227,26 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
     if (!fromInspector.current && s.appMode === 'designer' && id && s.views[id]) s.setActiveView(id)
   }
 
+  /** A model that is only read (from GitHub) takes nothing: the packs were
+   *  drawn, said to be in the model, and gone after a reload. */
+  const refusedReadOnly = (): boolean => {
+    if (!isReadOnlyDocument()) return false
+    useDiagramStore.getState().pushNotification(READ_ONLY_NOTICE, 'error')
+    return true
+  }
+
   const addSeveral = (packs: PackToAdd[]): void => {
+    if (refusedReadOnly()) return
     const { pushNotification } = useDiagramStore.getState()
     try {
       const inserts = editAsDesigner(() => importConcernPacksIntoDiagram(packs))
       if (!inserts) return
       showView(inserts[0]?.views[0]?.id)
-      pushNotification(packs.length === 1
+      // In a milestone their views wait for it to reach the model.
+      const { activeSnapshotId, liveBackup, views } = useDiagramStore.getState()
+      const waits = !!activeSnapshotId && !!liveBackup && !views[inserts[0]?.views[0]?.id]
+      if (waits) pushNotification(`${packs.length === 1 ? `${packs[0].concept.name} is` : `${packs.length} packs are`} in this milestone. ${packs.length === 1 ? 'Its view comes' : 'Their views come'} into the folder Concerns when you propagate the milestone to the model.`, 'info')
+      else pushNotification(packs.length === 1
         ? `${packs[0].concept.name} is in the model, with its view in the folder Concerns.`
         : `${packs.length} packs are in the model, each with its view in the folder Concerns.`, 'info')
       onClose()
@@ -241,7 +263,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
         <HubPackList
           packs={listing}
           profile={profile ?? linkProfile}
-          note={note}
+          note={[note, goneNote].filter(Boolean).join(' ')}
           nodes={c4Nodes}
           relations={c4Relations}
           metamodel={metamodel}
@@ -255,7 +277,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
   }
 
   const group = CONCERN_GROUPS.find((g) => g.id === activeCategory)
-  const preselected = !!preselectedIds?.length
+  const preselected = asked
   const on = concepts.filter((c) => !isConcernPack(c) || packIsOn(c, profile))
   const made = (c: HubConceptSummary) => (isConcernPack(c) ? decisionMade(c, c4Nodes) : undefined)
   const toAdd = on.filter((c) => !made(c))
@@ -357,6 +379,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
           </header>
 
           <div className="nw-body hi-body">
+            {goneNote && <p className="hi-pick-note" role="status">{goneNote}{linked.length ? '' : ' These are the packs it has.'}</p>}
             {asksProfile && <ProjectProfile questions={questions} profile={profile} onSave={saveProfile} />}
             {loading && <div className="nw-empty">Loading the Hub…</div>}
             {error && <div className="nw-empty hi-error">{error}</div>}
@@ -405,6 +428,7 @@ export function HubImportModal({ open, onClose, preselectedIds, bindTo, linkProf
               else setConcernConcept(null)
             }}
             onImport={(answers, elementIds) => {
+              if (refusedReadOnly()) return
               // Viewer, Presenter and the Inspector show a model that is
               // never saved: the import is Designer's edit. From the
               // Inspector, which opened it, the user stays to see the

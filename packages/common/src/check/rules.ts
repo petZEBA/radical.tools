@@ -16,7 +16,8 @@ import { formatAge, parseCombine, parseConditions, parseMaxAge, type Measurement
 import { SENSOR_NAMES, isSensorName, parseMeasure } from './sensors'
 import { findTests, globMatch, type TestCase } from './reports'
 import type { CheckDimension } from './goals'
-import type { ScopeAnswers } from '../concernScope'
+import { profileProblems, type ScopeAnswers } from '../concernScope'
+import { CHECK_CONFIG_FILE } from './files'
 import { CONCERN_OUTCOME_KEY, openConcerns, questionLine, unboundDecisions, type ConcernPack } from '../concerns'
 import { REFUSAL, SUPERSEDED, answerBlocks, answerKey, currentNeedText, exampleSentences, fragmentWords, needAnswers, needParts, oppositeOrder, plainWords, quoteFound, quoteFragments, readLimits, readOrders, readRoundings, readValues, saysValueOf, wordsAt, type Limit, type Op, type Quantity, type ValueReading } from './words'
 
@@ -874,6 +875,16 @@ export const CHECK_RULES: CheckRule[] = [
         details: (pack.templateParams ?? []).map(questionLine),
       }
     }),
+  },
+  {
+    id: 'project-profile',
+    description: '**Every answer of the project profile** (`profile` in check.json) **is one the Hub\'s questions have**. One they do not have counts as the question\'s default.',
+    severity: 'error',
+    dimension: 'decisions',
+    run: (model) => {
+      const questions = model.concerns?.find((p) => p.concern.scope)?.concern.scope?.questions
+      return questions && model.profile ? profileProblems(questions, model.profile).map((problem) => ({ path: CHECK_CONFIG_FILE, message: `check.json's profile: ${problem}.` })) : []
+    },
   },
   {
     id: 'concern-unbound',

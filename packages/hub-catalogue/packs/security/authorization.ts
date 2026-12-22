@@ -48,8 +48,8 @@ const spec: PackSpec = {
     {
       id: 'others',
       label: 'Others\' data out of reach',
-      rule: 'Asking for another person\'s record by its id is refused, and the answer does not say whether it exists.',
-      measured: 'A test signs in as one person and asks for the records of another, in every operation that takes an id.',
+      rule: 'Asking by its id for a record the caller may not see is refused, and the answer does not say whether it exists.',
+      measured: 'A test signs in as one person and asks for records that person may not see, in every operation that takes an id.',
       tested: true,
       characteristic: 'security',
     },

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { answerCombinations, buildConcernInsert, concernPacks, packIsOn } from '@radical/common/concerns'
+import { readHubProposal } from '@radical/common/ai/forge'
 import { PROFILE_GROUP, scopeAnswersFor, type ScopeAnswers } from '@radical/common/concernScope'
 import { docToConcept } from '@radical/common/hubFormat'
 import { builtInGovernanceMetamodel } from '@radical/common/metamodel'
@@ -63,6 +64,14 @@ describe('the project profile', () => {
     expect(unprotected).toEqual([])
     // Nor is a system that must be back in hours left without a backup.
     expect(answerCombinations(PROFILE).filter((p) => p.DOWNTIME !== 'day' && !on(p).includes('backup-recovery'))).toEqual([])
+  })
+
+  it('a guess that would switch off a pack on without it is dropped, unless another guess keeps the pack on (A guess never switches a pack off)', () => {
+    const guesses = (scope: Array<[string, string]>) => readHubProposal(JSON.stringify({ scope: scope.map(([key, answer]) => ({ group: 'project', key, answer, because: 'it seems so to me' })) }), packs, 'A list of recipes on a page.').scope.map((a) => `${a.key} ${a.answer}`)
+    // Nobody signs in to a public site that keeps nothing about people.
+    expect(guesses([['USERS', 'public']])).toEqual([])
+    expect(guesses([['DATA', 'personal']])).toEqual(['DATA personal'])
+    expect(guesses([['USERS', 'public'], ['DATA', 'personal']])).toEqual(['USERS public', 'DATA personal'])
   })
 
   // The exception is the ADR's: staff always sign in, the public only where

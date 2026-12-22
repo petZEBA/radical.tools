@@ -12,7 +12,7 @@
 // only write is saveCheckConfig, when the Inspector's Settings are saved.
 
 import { findingsByElement, useCardVerification } from '@radical/ui/store/verification'
-import { isReadOnlyDocument, useReadOnlyDocument } from './readOnly'
+import { isReadOnlyDocument, READ_ONLY_NOTICE, useReadOnlyDocument } from './readOnly'
 import { create } from 'zustand'
 import { useMemo } from 'react'
 import { parseCiFetch, type CiFetch, checkModel, compareCheckConfig, defaultSeverity, onlyProfile, strictCheckConfig, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseReviewsFile, parseTestResults, reviewMeasurements, testsRanAt, type CheckConfig, type CheckResult, type Measurement, type TestResults, withRepositorySettings, withoutRepositorySettings, type RepositoryMapping } from '@radical/common/check'
@@ -23,7 +23,7 @@ import { loadBundledConcepts } from '@radical/ui/store/hubStore'
 import { concernPacks, type ConcernPack } from '@radical/common/concerns'
 import { samePlacesAside, sameViewsPlacesAside } from '@radical/common/model'
 import { documents, useDocumentsStore, type DocumentMeta } from '../store/documentStore'
-import { fullScopeAnswers, profileProblem, type ScopeAnswers, type ScopeQuestion } from '@radical/common/concernScope'
+import { fullScopeAnswers, knownAnswers, type ScopeAnswers, type ScopeQuestion } from '@radical/common/concernScope'
 import { loadingDocumentId, onDocumentLoaded } from './autosave'
 import { useBranchStore } from './branchChanges'
 import { notChecked, type NotChecked } from '../components/inspector/notChecked'
@@ -198,35 +198,54 @@ export function useProjectProfile(): ScopeAnswers | undefined {
   return useDocumentsStore((s) => profileOf(config, s.docs, s.activeId))
 }
 
-/** Keeps the project profile with the active model and checks it again at
- *  once: in the folder's check.json, the rest of the file as it is, or for
- *  a model in the browser or a single file, in the documents' index. */
-export async function saveProjectProfile(profile: ScopeAnswers): Promise<void> {
+/** Keeps answers of the project profile with the active model, over those it
+ *  has, and checks it again at once: in the folder's check.json, the rest of
+ *  the file as it is, or for a model in the browser or a single file, in the
+ *  documents' index. With the profile's `questions`, those not answered take
+ *  their defaults. One save after another: of two answers given at once the
+ *  second was written over the first. */
+let savingProfile: Promise<unknown> = Promise.resolve()
+export function saveProjectProfile(answers: ScopeAnswers, questions: ScopeQuestion[] = []): Promise<void> {
   const id = documents.getActiveId()
-  if (!id) throw new Error('No model is open.')
-  if (useDocumentsStore.getState().docs.find((d) => d.id === id)?.source === 'md') {
+  const saved = savingProfile.then(() => writeProjectProfile(id, answers, questions))
+  savingProfile = saved.catch(() => {})
+  return saved
+}
+
+async function writeProjectProfile(id: string | null, answers: ScopeAnswers, questions: ScopeQuestion[]): Promise<void> {
+  const doc = useDocumentsStore.getState().docs.find((d) => d.id === id)
+  if (!id || !doc) throw new Error('No model is open.')
+  if (doc.source === 'gh') throw new Error(READ_ONLY_NOTICE)
+  const over = (kept: ScopeAnswers | undefined): ScopeAnswers => {
+    const merged = { ...kept, ...answers }
+    return questions.length ? fullScopeAnswers(questions, merged) : merged
+  }
+  if (doc.source === 'md') {
     const files = await documents.readCheckFiles(id)
     if (!files) throw new Error('The folder is not connected; open it again to save.')
-    const config: CheckConfig = { ...(files.config ? parseCheckConfig(files.config) : {}), profile }
+    const kept: CheckConfig = files.config ? parseCheckConfig(files.config) : {}
+    const config: CheckConfig = { ...kept, profile: over(profileOf(kept, [doc], id)) }
     const text = serializeCheckConfig(config)
     if (text !== files.config) await documents.writeCheckConfig(id, text)
     if (documents.getActiveId() !== id) return
     lastConfig = text
     useInspectorStore.setState({ config, configError: null, configText: text })
-  } else documents.keepProfile(id, profile)
-  recheck()
+  } else documents.keepProfile(id, over(doc.profile))
+  if (documents.getActiveId() === id) recheck()
 }
 
 /** Keeps the profile a Hub link brought, where the active model has none:
  *  one it has was decided for that model. Says whether it did; answers the
- *  profile's questions do not have are left out. */
+ *  profile's questions do not have are left out. None for a model that is
+ *  only read. */
 export async function adoptProfile(brought: ScopeAnswers, questions: ScopeQuestion[]): Promise<boolean> {
   const id = documents.getActiveId()
   const doc = useDocumentsStore.getState().docs.find((d) => d.id === id)
-  if (!id || !doc || profileProblem(questions, brought)) return false
+  const known = knownAnswers(questions, brought)
+  if (!id || !doc || doc.source === 'gh' || !Object.keys(known).length) return false
   const text = doc.source === 'md' ? (await documents.readCheckFiles(id))?.config : null
   if (profileOf(text ? parseCheckConfig(text) : {}, [doc], id)) return false
-  await saveProjectProfile(fullScopeAnswers(questions, brought))
+  await saveProjectProfile(known, questions)
   return true
 }
 

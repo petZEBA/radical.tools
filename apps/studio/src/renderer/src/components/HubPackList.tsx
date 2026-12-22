@@ -105,6 +105,8 @@ export function HubPackList({ packs, profile, note, nodes, relations, metamodel,
   // A metamodel that holds no decisions refuses them all: said once.
   const refused = rows.length > 0 && rows.every((r) => r.problem && r.problem === rows[0].problem) ? rows[0].problem : null
   const waiting = picked.some((r) => !r.concept)
+  // Ticking a pack the model has decided on is a choice of its own.
+  const tickable = rows.some((r) => canAdd(r) && !r.made)
   const tickAll = (on: boolean): void => setTicked(Object.fromEntries(rows.map((r) => [r.pack.id, on && !r.made])))
   const add = (): void => onAdd(picked.flatMap((r) => (r.concept ? [{ concept: r.concept, answers: r.answers, elements: r.elements }] : [])))
 
@@ -191,7 +193,7 @@ export function HubPackList({ packs, profile, note, nodes, relations, metamodel,
         </div>
 
         <footer className="nw-foot">
-          <button type="button" className="nw-btn ghost" onClick={() => tickAll(picked.length === 0)}>{picked.length ? 'Untick all' : 'Tick all'}</button>
+          <button type="button" className="nw-btn ghost" disabled={!picked.length && !tickable} onClick={() => tickAll(picked.length === 0)}>{picked.length ? 'Untick all' : 'Tick all'}</button>
           <span className="nw-spacer" />
           <button type="button" className="nw-btn ghost" onClick={onClose}>Cancel</button>
           <button type="button" className="nw-btn primary" onClick={add} disabled={!picked.length || waiting}>Add {count(picked.length, 'pack')}</button>

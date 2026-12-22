@@ -4989,6 +4989,51 @@
     ] },
     { "element": "598bab60-bb56-4965-a45a-0d4d723a624c", "name": "Decision covers a new element", "tests": [
       "packages/common/tests/concernPacks.test.ts › coverWithDecision › a decision the model has covers an element made later, its rules with it (Decision covers a new element)"
+    ] },
+    { "element": "2dc27820-0390-44a2-a992-f6a925cd0e12", "name": "Profile moves with the model", "tests": [
+      "apps/studio/tests/projectProfile.test.ts › the project profile kept with a model › goes into the folder a model of the browser is saved in, and back with it (Profile moves with the model)"
+    ] },
+    { "element": "0ac4982c-f859-45e9-8c7d-bff72dd779fb", "name": "Two answers given at once", "tests": [
+      "apps/studio/tests/projectProfile.test.ts › the project profile kept with a model › keeps both of two answers given before the first is written (Two answers given at once)"
+    ] },
+    { "element": "f44681a1-5213-4676-9f75-3a4e2b26fdb1", "name": "Profile that cannot be kept", "tests": [
+      "apps/studio/tests/projectProfile.test.ts › the project profile kept with a model › says when the browser takes no more, and keeps the answers it had (Profile that cannot be kept)"
+    ] },
+    { "element": "9376262b-8fdf-4072-a508-03f8bcf1e8df", "name": "Packs kept without a profile", "tests": [
+      "apps/mcp/src/forge.test.ts › concern packs in a Forge run › a list of packs with no profile answered brings those in, saves no profile, and records the others raised as not needed; a pack decided before covers the new elements (Packs kept without a profile)"
+    ] },
+    { "element": "c828e12a-b139-4acd-8a14-c7b01425af93", "name": "Misspelt profile answer", "tests": [
+      "packages/common/tests/check.test.ts › radical check: concerns › goes by the project profile of check.json: a pack that is off is not reported, without a profile every pack is (Pack that is off is not reported)",
+      "apps/mcp/src/folderModel.test.ts › get_issues › asks for the project profile while the model has none, keeps the answers in check.json and lists only what they switch on (Profile answered once)"
+    ] },
+    { "element": "be444e47-88bb-4f48-919b-1bfcc5311287", "name": "Hub packs refused by a GitHub model", "tests": [
+      "apps/e2e/tests/studio/github-model.spec.ts › packs and a profile from a Hub link are refused by a model read from GitHub, which says why (Hub packs refused by a GitHub model)"
+    ] },
+    { "element": "9a6b976c-f3d5-4445-a347-de95d10fc2ba", "name": "A guess never switches a pack off", "tests": [
+      "packages/hub-catalogue/tests/profile.test.ts › the project profile › a guess that would switch off a pack on without it is dropped, unless another guess keeps the pack on (A guess never switches a pack off)"
+    ] },
+    { "element": "c3630604-cf19-4baf-a8d8-51968f079078", "name": "Not needed before, asked again", "tests": [
+      "packages/common/tests/check.test.ts › radical check: concerns › an ADR that says an older pack was not needed settles nothing of the practice that took its place; one that decided it does (Not needed before, asked again)"
+    ] },
+    { "element": "1b5722ed-2221-4925-b74e-20c5ec653571", "name": "Pack asked for twice over MCP", "tests": [
+      "apps/mcp/src/forge.test.ts › forge_import_hub_concept › has the decision the model holds cover another element instead of bringing the pack in again, unless the answers differ (Pack asked for twice over MCP)",
+      "apps/mcp/src/forge.test.ts › concern packs in a Forge run › a list of packs with no profile answered brings those in, saves no profile, and records the others raised as not needed; a pack decided before covers the new elements (Packs kept without a profile)"
+    ] },
+    { "element": "5bac4984-f18e-4f51-805e-0aeda7f33dc4", "name": "A number with its unit refused", "tests": [
+      "packages/common/tests/concernPacks.test.ts › coverWithDecision › a question for a number takes a plain number, its unit in the text (A number with its unit refused)"
+    ] },
+    { "element": "57bd4640-66c0-4e7f-ace0-4ebe877e177c", "name": "Profile kept on adopting", "tests": [
+      "apps/cli/src/adopt.test.ts › radical check --adopt › starts from the gate for existing code where check.json holds the project profile alone, and keeps it (Profile kept on adopting)"
+    ] },
+    { "element": "75d98475-a2a1-40b1-9196-7796280da3f5", "name": "Old pack link followed", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › a link to an older pack opens the one that took its place, and one nothing took the place of is named over the catalogue (Old pack link followed)",
+      "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link with older packs offers those that took their place, each once, and names what the Hub no longer has (Old pack link followed)"
+    ] },
+    { "element": "c33d45e4-2260-4798-a6d2-44e1c502e3c5", "name": "Back leaves an open pack as it is", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › the same address reported again leaves an open pack in its mode, with its answers (Back leaves an open pack as it is)"
+    ] },
+    { "element": "d8572131-dc06-44cf-9a4b-f5248e8c5553", "name": "Several packs added in a milestone", "tests": [
+      "apps/e2e/tests/studio/hub-import.spec.ts › several packs added in a milestone say that their views wait for it to reach the model"
     ] }
   ]
 }

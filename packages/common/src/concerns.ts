@@ -18,7 +18,7 @@ import type { C4Node, C4Relation, DiagramView } from './c4'
 import { uniqueName } from './hubViews'
 import { runModelQuery } from './ai/queryLanguage'
 import type { ConcernMeta, HubConcept, HubConceptMeta, HubRadicalDoc, TemplateParam } from './hubFormat'
-import { buildConceptInsert, resolveParamValues, type ConceptInsert, type ConceptInsertOptions } from './hubImport'
+import { applyTemplateParams, buildConceptInsert, resolveParamValues, type ConceptInsert, type ConceptInsertOptions } from './hubImport'
 import type { Metamodel } from './metamodel'
 import { fullScopeAnswers, inScope, scopeProblems, whyOff, type ScopeAnswers } from './concernScope'
 import { RADICAL_METAMODEL_NAME } from './metamodel/presets/governance'
@@ -152,7 +152,7 @@ export function profileLines(packs: ConcernPack[], profile: ScopeAnswers | undef
   const full = fullScopeAnswers(questions, profile)
   const off = packs.filter((p) => !packIsOn(p, full))
   return [
-    `Project profile: ${questions.map((q) => `${q.key} = ${full[q.key]} (${q.options.find((o) => o.value === full[q.key])?.label ?? 'no answer of the profile'})`).join(', ')}. ${packs.length - off.length} of the Hub's ${packs.length} packs are on: ${packs.filter((p) => !off.includes(p)).map((p) => p.name).join(', ')}.`,
+    `Project profile: ${questions.map((q) => `${q.key} = ${full[q.key]} (${q.options.find((o) => o.value === full[q.key])!.label})`).join(', ')}. ${packs.length - off.length} of the Hub's ${packs.length} packs are on: ${packs.filter((p) => !off.includes(p)).map((p) => p.name).join(', ')}.`,
     ...(off.length ? ['Off, and when each would be on:', ...off.map((p) => `- ${p.name}: ${whyOff(p.concern.scope, full)}`)] : []),
   ]
 }
@@ -174,28 +174,56 @@ function adrsByConcern(nodes: Record<string, C4Node>): Map<string, C4Node[]> {
  *  of the packs it took the place of. */
 const marksOf = (pack: Pick<ConcernPack, 'concern'>): string[] => [pack.concern.id, ...(pack.concern.formerly ?? [])]
 
+/** Whether an ADR's mark counts for the pack. One that records concerns as
+ *  not needed speaks of those it names: that an older pack was not needed
+ *  says nothing of the practice that took its place. */
+export const marksPack = (adr: C4Node, pack: Pick<ConcernPack, 'concern'>): boolean => {
+  const marks = prop(adr, CONCERN_OUTCOME_KEY) === 'not-needed' ? [pack.concern.id] : marksOf(pack)
+  return concernsOf(adr).some((c) => marks.includes(c))
+}
+
+/** The packs the ids of a link name, each once: an id the Hub no longer has
+ *  is the pack that took its place, and one nothing took the place of is
+ *  `gone`, in words ("eu dora"). */
+export function linkedPacks<T extends Pick<HubConceptMeta, 'id' | 'concern'>>(ids: string[], packs: T[]): { found: T[]; gone: string[] } {
+  const found = new Set<T>()
+  const gone = new Set<string>()
+  for (const id of ids) {
+    const old = id.replace(/^concern-/, '')
+    const pack = packs.find((p) => p.id === id) ?? packs.find((p) => p.concern?.formerly?.includes(old))
+    if (pack) found.add(pack); else gone.add(old.replace(/-/g, ' '))
+  }
+  return { found: [...found], gone: [...gone] }
+}
+
+/** What a link named that the Hub no longer has, as a sentence. */
+export const goneFromHub = (gone: string[]): string =>
+  gone.length ? `The Hub no longer has ${gone.map((g) => `“${g}”`).join(', ')}.` : ''
+
 /** The pack's decision, where the model has one already: an ADR marked with
  *  its concern that is accepted, else one still proposed. */
 export function decisionMade(pack: Pick<ConcernPack, 'concern'>, nodes: Record<string, C4Node>): C4Node | undefined {
-  const marks = marksOf(pack)
-  const marked = Object.values(nodes).filter((n) => n.type === 'adr' && concernsOf(n).some((c) => marks.includes(c)))
+  const marked = Object.values(nodes).filter((n) => n.type === 'adr' && marksPack(n, pack))
   return ['accepted', 'proposed'].map((status) => marked.find((n) => prop(n, 'status') === status)).find(Boolean)
 }
 
 /** The relations that make an accepted decision of the pack, already in the
  *  model, cover `elements` too: from the ADR and the fitness functions that
  *  implement it to each it does not constrain yet. Null when the model has no
- *  such decision, and for an ADR that settles several concerns at once
- *  ("Concerns not needed"). Brought in again instead, the pack stood in the
- *  model twice, its rules with it. */
-export function coverWithDecision(pack: Pick<ConcernPack, 'concern'>, elements: string[], nodes: Record<string, C4Node>, relations: Record<string, C4Relation>): { adr: C4Node; relations: Array<Omit<C4Relation, 'id'>> } | null {
-  const adr = Object.values(nodes).find((n) => n.type === 'adr' && prop(n, 'status') === 'accepted' && concernsOf(n).join() === pack.concern.id)
+ *  such decision, and for an ADR that settles several concerns at once or
+ *  records them as not needed ("Concerns not needed"). Brought in again instead, the pack stood in the
+ *  model twice, its rules with it. `wanted`, the decision the person's own
+ *  answers make (decisionText), asks for one that says the same: null when
+ *  the model decided otherwise, for other elements. */
+export function coverWithDecision(pack: Pick<ConcernPack, 'concern'>, elements: string[], nodes: Record<string, C4Node>, relations: Record<string, C4Relation>, wanted?: string): { adr: C4Node; rules: string[]; relations: Array<Omit<C4Relation, 'id'>> } | null {
+  const adr = Object.values(nodes).find((n) => (wanted === undefined || prop(n, 'decision') === wanted) && n.type === 'adr' && prop(n, 'status') === 'accepted' && prop(n, CONCERN_OUTCOME_KEY) !== 'not-needed' && concernsOf(n).join() === pack.concern.id)
   if (!adr) return null
   const all = Object.values(relations)
   const rules = all.filter((r) => r.relationType === 'implements' && r.targetId === adr.id && nodes[r.sourceId]?.type === 'fitness-fn').map((r) => r.sourceId)
   const there = new Set(all.filter((r) => r.relationType === 'constrains').map((r) => `${r.sourceId} ${r.targetId}`))
   return {
     adr,
+    rules,
     relations: [adr.id, ...rules].flatMap((sourceId) => elements.filter((el) => !there.has(`${sourceId} ${el}`)).map((targetId) => ({ sourceId, targetId, relationType: 'constrains' }))),
   }
 }
@@ -221,7 +249,7 @@ export function concernStatuses(packs: ConcernPack[], nodes: Record<string, C4No
     const targets = concernTargets(pack, nodes, relations, asked)
     if (!targets.length) continue
     // An ADR of a pack this one took the place of settles it too.
-    const marked = [...new Set(marksOf(pack).flatMap((id) => adrsBy.get(id) ?? []))]
+    const marked = [...new Set(marksOf(pack).flatMap((id) => adrsBy.get(id) ?? []))].filter((n) => marksPack(n, pack))
     const settled = new Set(marked.filter((n) => prop(n, 'status') === 'accepted').flatMap((n) => constrained.get(n.id) ?? []))
     out.push({ pack, targets, open: targets.filter((id) => !within(id, settled, nodes)), pending: marked.filter((n) => prop(n, 'status') === 'proposed') })
   }
@@ -293,6 +321,8 @@ export function answersProblem(pack: Pick<ConcernPack, 'templateParams'>, answer
     if (param.options?.length && value.trim() !== '' && !param.options.some((o) => o.value === value)) {
       return `"${value}" is not an answer to ${key}; it is one of ${param.options.map((o) => o.value).join(', ')}`
     }
+    // The unit stands in the pack's texts: "80%" came in as "80%%".
+    if (param.type === 'number' && value.trim() !== '' && !/^\d+(\.\d+)?$/.test(value.trim())) return `"${value}" is not a plain number, which ${key} asks for (its unit stands in the text): such as ${param.defaultValue || '10'}`
   }
   return null
 }
@@ -524,6 +554,14 @@ export function answerTexts(params: TemplateParam[] | undefined, values: Record<
     const option = params?.find((p) => p.key === key)?.options?.find((o) => o.value === value)
     return [key, option?.label ?? value]
   }))
+}
+
+/** The decision a pack comes in with for these answers. */
+export function decisionText(concept: HubConcept, answers: Record<string, string>): string {
+  const values = resolveParamValues(concept.templateParams, answers)
+  const filled = applyTemplateParams(pickVariant(concept, values), answerTexts(concept.templateParams, values))
+  const adr = filled.nodes.find((n) => n.type === 'adr')
+  return typeof adr?.decision === 'string' ? adr.decision.trim() : ''
 }
 
 // ─── Validation of a pack in the catalogue ───────────────────────────────────

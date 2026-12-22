@@ -10,10 +10,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import type { HubConceptSummary } from '@radical/common/hubFormat'
-import { fullScopeAnswers, ruleInWords, whyOn, type ScopeAnswers } from '@radical/common/concernScope'
+import { formatProfile, fullScopeAnswers, parseProfile, ruleInWords, whyOn, type ScopeAnswers } from '@radical/common/concernScope'
 import { PROFILE } from '@radical/hub-catalogue/profile'
 import { conceptMatches } from '@radical/common/hubFormat'
-import { packIsOn } from '@radical/common/concerns'
+import { goneFromHub, linkedPacks, packIsOn } from '@radical/common/concerns'
 import {
   Canvas,
   HUB_GROUPS,
@@ -147,7 +147,7 @@ function ConceptCard({
         <span className="hub-card-icon"><TypeIcon path={theme.iconPath} size={14} color={theme.fg} /></span>
         <a
           className="hub-card-name"
-          href={formatHubHash({ browse: true, concept: concept.id })}
+          href={formatHubHash({ browse: true, concept: concept.id, profile })}
           onClick={(e) => {
             e.stopPropagation()
             // A new tab or window gets the link itself; here the filters stay.
@@ -300,16 +300,33 @@ function HubAppInner(): React.ReactElement {
   // The catalogue's questions; until it is here those it was built from, so
   // that the first page has them from the start.
   const profileQuestions = useMemo(() => concepts.find((c) => c.concern?.scope)?.concern?.scope?.questions ?? PROFILE, [concepts])
-  // An answer the questions do not have (an old link) is the default's.
-  const profile = useMemo(() => {
-    if (!linkProfile) return undefined
-    const known = Object.fromEntries(profileQuestions.filter((q) => q.options.some((o) => o.value === linkProfile[q.key])).map((q) => [q.key, linkProfile[q.key]]))
-    return fullScopeAnswers(profileQuestions, known)
-  }, [linkProfile, profileQuestions])
+  // An answer the questions do not have (an old link) is the default's. The
+  // same answers are the same object: the address read again (Back, Forward)
+  // opened the pack anew, on its page and with its answers gone.
+  const profileKey = linkProfile ? formatProfile(fullScopeAnswers(profileQuestions, linkProfile)) : ''
+  const profile = useMemo(() => parseProfile(profileKey), [profileKey])
   const profileOr = useMemo(() => profile ?? fullScopeAnswers(profileQuestions, undefined), [profile, profileQuestions])
-  const packsOn = useMemo(() => concepts.filter((c) => c.concern && packIsOn({ concern: c.concern }, profileOr)), [concepts, profileOr])
+  const packsOn = useMemo(() => concepts.filter((c) => c.concern && packIsOn({ concern: c.concern }, profileOr)).sort((a, b) => a.name.localeCompare(b.name)), [concepts, profileOr])
 
   const summary = useMemo(() => concepts.find((c) => c.id === conceptId), [concepts, conceptId])
+  // What the address named that the Hub no longer has, said over the catalogue.
+  const [gone, setGone] = useState('')
+  // Until the reader goes on (before the effect that says it, in one pass with it).
+  useEffect(() => { if (summary || activeCategory || !browsing) setGone('') }, [summary, activeCategory, browsing])
+  // An older pack's link opens the pack that took its place; one nothing
+  // took the place of, or an older group, shows the catalogue.
+  useEffect(() => {
+    if (!concepts.length) return
+    if (conceptId && !summary) {
+      const linked = linkedPacks([conceptId], concepts)
+      setConceptId(linked.found[0]?.id)
+      if (linked.gone.length) { setGone(goneFromHub(linked.gone)); setBrowsing(true) }
+    }
+    if (activeCategory && !HUB_GROUPS.includes(activeCategory) && !concepts.some((c) => hubGroupOf(c) === activeCategory)) {
+      setGone(goneFromHub([activeCategory.replace(/-/g, ' ')]))
+      setCategory(null)
+    }
+  }, [concepts, conceptId, summary, activeCategory, setCategory])
   const concept = conceptId ? loaded[conceptId] : undefined
   const related = useMemo(
     () => (concept?.hubRefs ?? []).map((id) => concepts.find((c) => c.id === id)).filter((c): c is HubConceptSummary => !!c),
@@ -867,6 +884,7 @@ function HubAppInner(): React.ReactElement {
         </div>
 
         <div className="hub-list">
+          {gone && <div className="hub-list-msg" role="status">{gone} These are the packs it has.</div>}
           {loading && <div className="hub-list-msg">Loading packs…</div>}
           {error && <div className="hub-list-msg hub-list-err">⚠ {error}</div>}
           {!loading && !error && list.length === 0 && <div className="hub-list-msg">No packs match your search and filters.</div>}

@@ -127,10 +127,12 @@ async function hubPackPage(page: Page, name: string): Promise<Locator> {
 }
 
 /** On through the Hub check's pack pages left, then Bring in. */
-async function bringIn(page: Page): Promise<void> {
+async function bringIn(page: Page, twice = false): Promise<void> {
   const next = page.getByRole('button', { name: NEXT_PACK })
   while (await next.count()) await next.click()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  const button = page.getByRole('button', { name: 'Bring in' })
+  if (twice) await button.evaluate((el: HTMLElement) => { el.click(); el.click() })
+  else await button.click()
 }
 
 const requirement = (i: number): ToolUse => ({
@@ -724,7 +726,8 @@ test('after the C4 stage the Hub check asks the project profile, checks what it 
   await expect(page.locator('.forge-title-row')).toBeInViewport()
   await last.locator('.forge-chip').click()
   await page.setViewportSize({ width: 1440, height: 900 })
-  await bringIn(page)
+  // Pressed twice, it brings each pack in once.
+  await bringIn(page, true)
   await expect(page.locator('.forge-step.active')).toHaveText('Review', { timeout: 30_000 })
 
   // What was kept came in bound where it applies; what was left out is one ADR, marked with each.
@@ -733,7 +736,7 @@ test('after the C4 stage the Hub check asks the project profile, checks what it 
   const saved = await studio.storedDoc() as unknown as Saved
   const web = saved.nodes.find((n) => n.label === 'Storefront')!
   const authAdrs = saved.nodes.filter((n) => n.type === 'adr' && n.concern === 'authentication')
-  expect(authAdrs.length).toBeGreaterThan(0)
+  expect(authAdrs).toHaveLength(1)
   const constrained = (id: unknown) => saved.relations.filter((r) => r.sourceId === id && r.relationType === 'constrains').map((r) => r.targetId)
   expect(authAdrs.some((a) => constrained(a.id).some((t) => t === web.id || t === web.parentId))).toBe(true)
   const notNeeded = saved.nodes.filter((n) => n.type === 'adr' && n.concern_outcome === 'not-needed')

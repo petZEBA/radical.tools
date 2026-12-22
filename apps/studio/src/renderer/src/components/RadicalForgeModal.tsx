@@ -100,7 +100,7 @@ import {
 import { buildGherkinFiles } from '@radical/common/formats/exportGherkin'
 import { downloadGherkinFiles } from '../export/downloadGherkinFiles'
 import { useHubStore } from '@radical/ui/store/hubStore'
-import { alreadyProposed, answersProblem, concernPacks, coverWithDecision, decisionStatus, type ConcernPack } from '@radical/common/concerns'
+import { alreadyProposed, answersProblem, concernPacks, coverWithDecision, decisionStatus, decisionText, type ConcernPack } from '@radical/common/concerns'
 import { keysOnTop } from '@radical/ui/components/keysHere'
 import { importConcernPackIntoDiagram } from '../hub/importConcept'
 import { askClarifyingQuestions, askHubCheck } from '../ai/forgeClarify'
@@ -1531,13 +1531,18 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
    *  kept come in, bound where their trigger points or unbound until C4
    *  binds them, every later stage told they are decided; a woken pack left
    *  out is recorded as not needed, in the one ADR that holds them all. */
+  const confirming = useRef(false)
   const confirmHubCheck = useCallback(async (stageId: ForgeStageId, skip = false, override: ClarifyAnswers = {}) => {
     const h = hubByStage[stageId]
-    if (!h || busy) return
+    if (!h || busy || confirming.current) return
+    confirming.current = true
     const answers = { ...(skip ? h.defaults : h.answers), ...override }
     const candidates = hubCandidatesOf(h)
     const scope = scopeOfForm(h.questions, answers, candidates, hubState)
     const kept = keptConcernPacks(candidates.map((c) => c.pack), answers).map((p) => p.id)
+    // Busy from the first wait on: a second click brought every pack in twice.
+    setBusy(true)
+    setError(null)
     // The profile the person confirmed, kept with the model: a pack it
     // switches off then needs no record of its own.
     let profileKept = true
@@ -1547,15 +1552,27 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
     }
     const { bring, notNeeded, state } = decideHubCheck(candidates, kept, scope, hubState, profileKept)
     if (useDiagramStore.getState().appMode !== 'designer') useDiagramStore.getState().setAppMode('designer')
-    setBusy(true)
-    setError(null)
     const settled: Array<{ name: string; boundTo: string[]; proposed?: boolean }> = []
+    const had: string[] = []
     try {
       for (const c of bring) {
         try {
+          const nodes = diagram.getNodes()
+          // Its decision is in the model, waiting for its answer: left as it is.
+          if (alreadyProposed(c.pack, nodes)) { had.push(c.pack.name); continue }
           const concept = await loadHubConcept(c.pack.id)
-          const bindTo = c.openFor.length ? concernBindTargets(c.pack, diagram.getNodes(), diagram.getRelations(), diagram.getMetamodel?.()) : []
-          const { insert } = importConcernPackIntoDiagram(concept, concernAnswersOf(c.pack, answers, scope), bindTo)
+          const bindTo = c.openFor.length ? concernBindTargets(c.pack, nodes, diagram.getRelations(), diagram.getMetamodel?.()) : []
+          const own = concernAnswersOf(c.pack, answers, scope)
+          // Accepted, it covers these elements too, unless the person changed an answer to another decision.
+          const changed = JSON.stringify(own) !== JSON.stringify(concernAnswersOf(c.pack, h.defaults, scope))
+          const again = coverWithDecision(c.pack, bindTo, nodes, diagram.getRelations(), changed ? decisionText(concept, own) : undefined)
+          if (again) {
+            for (const r of again.relations) diagram.addRelation(r)
+            if (!decidedRef.current.some((d) => d.packId === c.pack.id)) decidedRef.current = [...decidedRef.current, { packId: c.pack.id, name: c.pack.name, concern: c.pack.concern.id, adrIds: [again.adr.id], fitnessIds: again.rules }]
+            had.push(c.pack.name)
+            continue
+          }
+          const { insert } = importConcernPackIntoDiagram(concept, own, bindTo)
           decidedRef.current = [...decidedRef.current, decidedConcern(c.pack, insert)]
           settled.push({ name: c.pack.name, boundTo: bindTo, proposed: bringsProposed(insert) })
         } catch (err) {
@@ -1566,11 +1583,13 @@ export function RadicalForgeModal({ open, resume = false, onClose, onFinish = on
       setHubState(state)
       const note = [
         settledConcernsLine(settled, diagram.getNodes()),
+        had.length ? `Decided in the model already, and not brought in again: ${had.join(', ')}.` : '',
         notNeeded.length ? `Recorded as not needed: ${notNeeded.map((c) => c.pack.name).join(', ')}.` : '',
-        !settled.length && !notNeeded.length ? 'Hub: nothing brought in.' : '',
+        !settled.length && !notNeeded.length && !had.length ? 'Hub: nothing brought in.' : '',
       ].filter(Boolean).join(' ')
       setHubByStage((prev) => ({ ...prev, [stageId]: { ...h, answers, status: 'done', note } }))
     } finally {
+      confirming.current = false
       setBusy(false)
     }
     goNext()

@@ -13,7 +13,8 @@ interface Props {
   questions: ScopeQuestion[]
   /** The answers kept with the model; none while nobody answered. */
   profile: ScopeAnswers | undefined
-  onSave: (profile: ScopeAnswers) => void
+  /** The answers to keep over those the model has: all of them, or the one changed. */
+  onSave: (answers: ScopeAnswers) => void
 }
 
 export function ProjectProfile({ questions, profile, onSave }: Props): React.ReactElement {
@@ -52,7 +53,7 @@ export function ProjectProfile({ questions, profile, onSave }: Props): React.Rea
                   type="radio"
                   name={`profile-${q.key}`}
                   checked={answers[q.key] === o.value}
-                  onChange={() => { setOpen(true); onSave({ ...answers, [q.key]: o.value }) }}
+                  onChange={() => { setOpen(true); onSave({ [q.key]: o.value }) }}
                 />
                 <span>{o.label}</span>
               </label>

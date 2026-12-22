@@ -390,6 +390,49 @@ for (const [model, own] of [['none', undefined], ['one of its own', { SIZE: 'sma
   })
 }
 
+test('a Hub link with older packs offers those that took their place, each once, and names what the Hub no longer has (Old pack link followed)', async ({ page, studio }) => {
+  const doc = JSON.parse(fixture('bookstore'))
+  doc.metamodel = { id: 'c4-ddd-governance-builtin', name: 'Radical', nodeTypes: {}, relationTypes: {} }
+  for (const concern of ['secrets', 'personal-data']) doc.nodes.push({ id: concern, type: 'adr', label: `Our ${concern}`, status: 'accepted', concern, x: 0, y: 900, width: 200, height: 100 })
+  await studio.seedDocument(JSON.stringify(doc))
+  const at = `#/d/${encodeURIComponent(`ls:${DOC_ID}`)}/m/designer/v/v-containers`
+  await page.goto(`/?hub=concern-retention,concern-secrets,concern-data-classification,concern-eu-dora${at}`)
+  await studio.ready()
+  const list = page.getByRole('dialog', { name: 'Add packs from the Hub' })
+  await expect(list.locator('.hi-pack-name')).toHaveText(['Personal data', 'Secrets'])
+  await expect(list.getByRole('status')).toHaveText('The Hub no longer has “eu dora”.')
+  // The model has decided on both: there is nothing to tick all of.
+  await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await expect(list.getByRole('button', { name: 'Tick all' })).toBeDisabled()
+
+  // Nothing of the link is left: the catalogue, and why.
+  await page.goto(`/?hub=concern-eu-dora${at}`)
+  await studio.ready()
+  const dialog = page.getByRole('dialog', { name: 'Import from Hub' })
+  await expect(dialog.getByRole('status')).toHaveText('The Hub no longer has “eu dora”. These are the packs it has.')
+  await expect(dialog.getByRole('heading', { name: 'Authentication', exact: true })).toBeVisible()
+})
+
+test('several packs added in a milestone say that their views wait for it to reach the model', async ({ page, studio }) => {
+  await studio.openSample()
+  await studio.open('view-core', 'designer', studio.activeDocId())
+  const v3 = page.locator('.lp-snap-card', { hasText: 'v3' }).first()
+  if (!(await v3.isVisible())) await page.getByRole('tab', { name: 'Milestones' }).click()
+  await v3.click()
+  await expect(page).toHaveURL(/\/s\//)
+  await studio.settle()
+  await page.getByRole('button', { name: 'Models', exact: true }).click()
+  await page.getByText(/Import from Hub/).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Import from Hub' })
+  await dialog.getByRole('button', { name: 'Keep these answers' }).click()
+  await dialog.getByRole('button', { name: /^Add all \d+…$/ }).click()
+  const list = page.getByRole('dialog', { name: 'Add packs from the Hub' })
+  await list.getByRole('button', { name: 'Untick all' }).click()
+  for (const box of [0, 1]) await list.locator('li', { hasNotText: 'in the model already' }).nth(box).getByRole('checkbox').check()
+  await list.getByRole('button', { name: 'Add 2 packs' }).click()
+  await expect(page.getByText('2 packs are in this milestone. Their views come into the folder Concerns when you propagate the milestone to the model.')).toBeVisible()
+})
+
 test('a pack bound to an element inside a container opens its view as saved, the container holding it on the left', async ({ page, studio }) => {
   // F-0008: the view listed Web App without a place and placed Bookstore
   // without listing it: opening it laid all the pack's elements out again,

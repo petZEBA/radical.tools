@@ -255,7 +255,7 @@
       "cadence": "triggered",
       "trigger": "pull-request",
       "invocation": "automated",
-      "description": "Asking for another person's record by its id is refused, and the answer does not say whether it exists.\n\nMeasured by: A test signs in as one person and asks for the records of another, in every operation that takes an id."
+      "description": "Asking by its id for a record the caller may not see is refused, and the answer does not say whether it exists.\n\nMeasured by: A test signs in as one person and asks for records that person may not see, in every operation that takes an id."
     },
     {
       "id": "organisations",

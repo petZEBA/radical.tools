@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, realpath, rename, stat, writeFile } from 'nod
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { CHECK_CONFIG_FILE, CHECK_METRICS, CI_FETCH_FILE, serializeCiFetch, type CiFetch, CHECK_RULES, FOLDER_RULES, GOAL_RULE, NOT_RUN_RULE, MEASUREMENTS_FILE, REVIEWS_FILE, TEST_RESULTS_FILE, formatCheckGithub, formatAge, formatCheckText, formatTrace, mergeMeasurements, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseMetricsFile, parseReviewsFile, parseTestReport, parseTestResults, plainRuleText, adoptBaselines, existingCodeCheckConfig, ratchetConfig, reviewMeasurements, runCheck, serializeCheckConfig, serializeMeasurementStore, serializeTestResults, splitTestId, testsRanAt, traceOf, withBoundTests, withEarlierResults, type CheckConfig, type CiSource, type KeptCases, type Measurement, type RepositoryMapping, type TestCase } from '@radical/common/check'
+import { CHECK_CONFIG_FILE, CHECK_METRICS, CI_FETCH_FILE, serializeCiFetch, type CiFetch, CHECK_RULES, FOLDER_RULES, GOAL_RULE, NOT_RUN_RULE, MEASUREMENTS_FILE, REVIEWS_FILE, TEST_RESULTS_FILE, formatCheckGithub, formatAge, formatCheckText, formatTrace, mergeMeasurements, parseCheckConfig, parseBaselineStore, parseMeasurementStore, parseMetricsFile, parseReviewsFile, parseTestReport, parseTestResults, plainRuleText, adoptBaselines, existingCodeCheckConfig, onlyProfile, ratchetConfig, reviewMeasurements, runCheck, serializeCheckConfig, serializeMeasurementStore, serializeTestResults, splitTestId, testsRanAt, traceOf, withBoundTests, withEarlierResults, type CheckConfig, type CiSource, type KeptCases, type Measurement, type RepositoryMapping, type TestCase } from '@radical/common/check'
 import { MdFolderSession } from '@radical/common/formats/mdFolderSync'
 import { DEPS_FILE } from '@radical/common/federation'
 import { STATE_DIR, SELECTION_GITIGNORE_CONTENT } from '@radical/common/formats/canvasSelection'
@@ -257,6 +257,8 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     // A model without check.json adopts the gate for existing code.
     if (values.adopt) config = existingCodeCheckConfig()
   }
+  // So does one that holds the project profile alone, which it keeps.
+  if (values.adopt && onlyProfile(config)) config = { ...existingCodeCheckConfig(), ...config }
 
   // Where the repository builds the model's elements, and which of those
   // paths it does not have.

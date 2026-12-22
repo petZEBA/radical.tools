@@ -118,7 +118,7 @@ import type { Metamodel } from '@radical/common/metamodel'
 import { runPipeline } from '@radical/common/viewPipeline'
 import { buildGherkinFiles } from '@radical/common/formats/exportGherkin'
 import { docToConcept, type HubConceptSummary, type HubRadicalDoc } from '@radical/common/hubFormat'
-import { alreadyProposed, answersProblem, buildConcernInsert, concernPacks, decisionStatus, isConcernPack, leftToCheck, unanswered, type ConcernPack } from '@radical/common/concerns'
+import { alreadyProposed, answersProblem, bindProblem, buildConcernInsert, concernPacks, coverWithDecision, decisionStatus, decisionText, isConcernPack, leftToCheck, unanswered, type ConcernPack } from '@radical/common/concerns'
 import { sanitizeWireframeSvg } from '@radical/common/wireframe'
 import type { ForgeRunStatus } from '@radical/common/formats/forgeRunStatus'
 import { CATALOGUE_DIR, buildIndex, readCatalogue } from '@radical/hub-catalogue'
@@ -468,6 +468,7 @@ const IMPORT_GAP = 120
 
 const ok = (resultText: string, extra: Partial<ForgeResult> = {}): ForgeResult => ({ ok: true, resultText, ...extra })
 const fail = (resultText: string): ForgeResult => ({ ok: false, resultText })
+const alreadyDecided = (pack: string, adr: C4Node): string => `The model has the decision of ${pack} already: ADR "${adr.label}" (${adr.id}), so the pack is not brought in again and its answers stay.`
 
 const stageTitle = (id: ForgeStageId): string => FORGE_STAGES.find((stage) => stage.id === id)!.title
 
@@ -1145,12 +1146,22 @@ export class Forge {
     if (!Array.isArray(bindTo) || bindTo.some((id) => typeof id !== 'string' || !id)) {
       return fail('forge_import_hub_concept: bindTo must be an element id or a list of them')
     }
-    const waiting = isConcernPack(doc.hub) ? alreadyProposed(doc.hub, facade.getNodes()) : null
+    const pack = isConcernPack(doc.hub) ? doc.hub : null
+    const waiting = pack ? alreadyProposed(pack, facade.getNodes()) : null
     if (waiting) return fail(`forge_import_hub_concept: ${waiting}`)
     const data = facade.toDiagramData()
     const missing = bindTo.find((id) => !data.nodes.some((n) => n.id === id))
     if (missing) return fail(`forge_import_hub_concept: no element ${missing}`)
     const elements = bindTo.map((id) => data.nodes.find((n) => n.id === id)!)
+    // The model has this decision already: it covers these elements too.
+    const fits = pack && !answersProblem(pack, answers as Record<string, string>) && !elements.some((e) => bindProblem(e, facade.getMetamodel?.()))
+    const again = fits && coverWithDecision(pack, bindTo as string[], facade.getNodes(), facade.getRelations(), Object.keys(answers).length ? decisionText(concept, answers as Record<string, string>) : undefined)
+    if (again) {
+      data.relations.push(...again.relations.map((r) => ({ id: crypto.randomUUID(), ...r })))
+      return ok(`${alreadyDecided(concept.name, again.adr)} ${elements.length ? `It and its fitness functions now constrain ${elements.map((e) => `${e.type} "${e.label}"`).join(', ')} too.` : 'Bind it with bindTo, or add_relation constrains from it and its fitness functions.'}`, again.relations.length ? { data } : { readOnly: true })
+    }
+    // Decided otherwise for other elements: a second decision, and said so.
+    const other = pack && coverWithDecision(pack, [], facade.getNodes(), facade.getRelations())
     // Beside the model's top-level elements, top-aligned with them.
     const roots = data.nodes.filter((n) => !n.parentId)
     const right = roots.length ? Math.max(...roots.map((n) => n.x + n.width)) + IMPORT_GAP : 0
@@ -1179,6 +1190,7 @@ export class Forge {
     return ok([
       `Imported ${concept.name}: +${added.length} nodes, +${Object.keys(insert.relations).length} relations, and its view ${insert.views.map((v) => `"${v.name}" (${v.id})`).join(', ')} in the folder Concerns.`,
       bound,
+      ...(other ? [`The model has another decision of this pack, with other answers: ADR "${other.adr.label}" (${other.adr.id}). Keep both only where each is for its own elements.`] : []),
       ...open,
       ...added,
       ...leftToCheck(insert.nodes),
@@ -1281,7 +1293,9 @@ export class Forge {
     if (unanswered.length && !Array.isArray(args.keep)) {
       return fail(`forge_hub_check: answer the project profile first (${unanswered.flatMap((g) => g.questions.map((q) => q.key)).join(', ')}): pass the answers in scope, { "${PROFILE_GROUP}": { KEY: value } }`)
     }
-    for (const c of candidates) { const sc = c.pack.concern.scope; if (sc) scope[sc.group] = fullScopeAnswers(sc.questions, scope[sc.group]) }
+    // Only a profile somebody answered: with a list of packs and no answers
+    // the defaults are nobody's, and none is kept.
+    for (const c of candidates) { const sc = c.pack.concern.scope; if (sc && scope[sc.group]) scope[sc.group] = fullScopeAnswers(sc.questions, scope[sc.group]) }
     const picked = pickedByRules(candidates, scope)
     if (args.apply !== true) {
       const left = candidates.filter((c) => !picked.includes(c))
@@ -1298,7 +1312,7 @@ export class Forge {
     const stray = keepIds.filter((id) => !candidates.some((c) => c.pack.id === id))
     if (stray.length) return fail(`forge_hub_check: keep names ${stray.join(', ')}, none of this check's packs`)
     const answersArg = (args.answers ?? {}) as Record<string, Record<string, string>>
-    const { bring, notNeeded, state } = decideHubCheck(candidates, keepIds, scope, run.hub)
+    const { bring, notNeeded, state } = decideHubCheck(candidates, keepIds, scope, run.hub, !!scope[PROFILE_GROUP])
     for (const c of bring) {
       const problem = answersProblem(c.pack, answersArg[c.pack.id] ?? {})
       if (problem) return fail(`forge_hub_check: ${c.pack.id}: ${problem}`)
@@ -1309,9 +1323,22 @@ export class Forge {
     const modelNodes = facade.getNodes()
     const decided: DecidedConcern[] = []
     const settled: Array<{ name: string; boundTo: string[]; proposed?: boolean }> = []
+    const had: string[] = []
+    let covered = 0
     for (const c of bring) {
       const concept = docToConcept(this.hub().docs.get(c.pack.id)!)
       const bindTo = c.openFor.length ? concernBindTargets(c.pack, modelNodes, facade.getRelations(), metamodel) : []
+      const waiting = alreadyProposed(c.pack, modelNodes)
+      if (waiting) { had.push(`${c.pack.name}: ${waiting}.`); continue }
+      const given = answersArg[c.pack.id] ?? {}
+      const again = coverWithDecision(c.pack, bindTo, modelNodes, facade.getRelations(), Object.keys(given).length ? decisionText(concept, { ...concernAnswersOf(c.pack, undefined, scope), ...given }) : undefined)
+      if (again) {
+        data.relations.push(...again.relations.map((r) => ({ id: crypto.randomUUID(), ...r })))
+        covered += again.relations.length
+        if (!run.concerns.some((d) => d.packId === c.pack.id)) decided.push({ packId: c.pack.id, name: c.pack.name, concern: c.pack.concern.id, adrIds: [again.adr.id], fitnessIds: again.rules })
+        had.push(`${alreadyDecided(c.pack.name, again.adr)}${bindTo.length ? ` It and its fitness functions now constrain ${bindTo.map((id) => `"${modelNodes[id].label}"`).join(', ')} too.` : ''}`)
+        continue
+      }
       const insert = buildConcernInsert(concept, {
         answers: { ...concernAnswersOf(c.pack, undefined, scope), ...(answersArg[c.pack.id] ?? {}) }, elements: bindTo.map((el) => modelNodes[el]), nodes: modelNodes, metamodel, today: new Date().toISOString().slice(0, 10),
         newId: () => crypto.randomUUID(), place: ({ height }) => { const at = { x: 0, y: top }; top += height + IMPORT_GAP; return at },
@@ -1337,9 +1364,10 @@ export class Forge {
         if (!data.relations.some((r) => r.sourceId === adrId && r.targetId === target && r.relationType === 'constrains')) data.relations.push({ id: crypto.randomUUID(), sourceId: adrId!, targetId: target, relationType: 'constrains' } as C4Relation)
       }
     }
-    const changed = bring.length > 0 || notNeeded.length > 0
+    const changed = settled.length > 0 || covered > 0 || notNeeded.length > 0
     const lines = [
-      ...(settled.length ? [settledConcernsLine(settled, Object.fromEntries(data.nodes.map((n) => [n.id, n])))] : ['Brought in no pack.']),
+      ...(settled.length ? [settledConcernsLine(settled, Object.fromEntries(data.nodes.map((n) => [n.id, n])))] : had.length ? [] : ['Brought in no pack.']),
+      ...had,
       ...(settled.some((s) => !s.boundTo.length) ? ['Those unbound come in before the elements they are about; the C4 stage links them.'] : []),
       ...(notNeeded.length ? [`Recorded as not needed, in the ADR "${NOT_NEEDED_LABEL}": ${notNeeded.map((c) => c.pack.name).join(', ')}.`] : []),
       'Go on with the next stage (forge_clarify), or forge_finish after Review.',

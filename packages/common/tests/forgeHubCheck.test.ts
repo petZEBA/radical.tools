@@ -185,6 +185,8 @@ describe('the Hub check after a stage', () => {
     // Quoted, it is the description's answer; without a reason it is nothing.
     expect(start([{ key: 'USERS', answer: 'public', because: 'Readers reserve a book online' }])[1]).toMatchObject({ defaultOption: 'the public one', fromDescription: 'Readers reserve a book online' })
     expect(start([{ key: 'DATA', answer: 'personal' }])[2].defaultOption).toBe('the none one')
+    // A reason that is no text costs that answer alone.
+    expect(start([{ key: 'DATA', answer: 'personal', because: ['a', 'b'] }, { key: 'USERS', answer: 'public', because: 'Readers reserve a book online' }]).slice(1, 3).map((q) => q.defaultOption)).toEqual(['the public one', 'the none one'])
     // The AI is told which questions take a guess, in Studio and over MCP.
     for (const mode of ['json', 'ask'] as const) expect(buildHubCheckPrompt(description, 'Mockups', { ...plan, others: packs }, emptyHubCheckState(), '', mode)).toContain('USERS and DATA: answer for everyone it concerns')
   })

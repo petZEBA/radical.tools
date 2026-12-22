@@ -23,7 +23,7 @@
 // best practices, switched on by a project profile.
 
 import type { C4Node, C4Relation } from '../../c4'
-import { CONCERN_GROUPS, openConcerns, type ConcernPack } from '../../concerns'
+import { alreadyProposed, CONCERN_GROUPS, decisionMade, openConcerns, type ConcernPack } from '../../concerns'
 import { fullScopeAnswers, inScope, PROFILE_GROUP, type ScopeAnswers, type ScopeQuestion } from '../../concernScope'
 import type { Metamodel } from '../../metamodel'
 import type { ClarifyStageQuestion } from './clarify'
@@ -60,19 +60,20 @@ export interface HubCheckPlan {
   /** Packs whose trigger finds elements no decision settles, not decided yet,
    *  with the labels of what each is open for. */
   woken: Array<{ pack: ConcernPack; openFor: string[]; labels: string[] }>
-  /** Packs neither woken nor decided: what the AI may propose. */
+  /** Packs neither woken nor decided, in the run or in the model: what the AI may propose. */
   others: ConcernPack[]
 }
 
-/** The Hub check's plan for the model as it stands. */
+/** The Hub check's plan for the model as it stands. A pack whose decision
+ *  is in the model and waits for its answer is not asked about again. */
 export function planHubCheck(
   packs: ConcernPack[], nodes: Record<string, C4Node>, relations: Record<string, C4Relation>, metamodel: Metamodel | undefined, state: HubCheckState,
 ): HubCheckPlan {
   const decided = new Set(state.decided)
-  const open = openConcerns(packs, nodes, relations, metamodel, state.scope[PROFILE_GROUP]).filter((s) => !decided.has(s.pack.id))
+  const open = openConcerns(packs, nodes, relations, metamodel, state.scope[PROFILE_GROUP]).filter((s) => !decided.has(s.pack.id) && !alreadyProposed(s.pack, nodes))
   const woken = open.map((s) => ({ pack: s.pack, openFor: s.open, labels: s.open.map((id) => nodes[id]?.label ?? id) }))
   const wokenIds = new Set(woken.map((w) => w.pack.id))
-  return { woken, others: packs.filter((p) => !decided.has(p.id) && !wokenIds.has(p.id)) }
+  return { woken, others: packs.filter((p) => !decided.has(p.id) && !wokenIds.has(p.id) && !decisionMade(p, nodes)) }
 }
 
 /** What a pack's profile answers are kept under, and the questions (none
@@ -172,6 +173,28 @@ export function restsOnDescription(description: string, because: unknown): boole
   return [...quoted, because].some((piece) => piece.trim().split(/\s+/).length >= 2 && quotesDescription(description, piece))
 }
 
+/** The answers without the guesses that would switch off a pack that is on
+ *  without them: that anyone uses it, guessed alone, took Authentication and
+ *  Authorization away, since nobody signs in to a public site that keeps
+ *  nothing about people. Guessed with personal data it takes nothing. */
+function withoutLosses(packs: ConcernPack[], scope: HubProposal['scope']): HubProposal['scope'] {
+  const on = (answers: HubProposal['scope']): ConcernPack[] => packs.filter((p) => {
+    const s = p.concern?.scope
+    const value = (a: HubProposal['scope'][number]): string => s?.questions.find((q) => q.key === a.key)?.options.find((o) => o.label === a.answer)?.value ?? a.answer
+    return inScope(s, Object.fromEntries(answers.filter((a) => a.group === s?.group).map((a) => [a.key, value(a)])))
+  })
+  const kept = scope.filter((a) => !a.guess)
+  const before = on(kept)
+  // Until none more fits: one guess may stand only with another.
+  for (let left = scope.filter((a) => a.guess); left.length;) {
+    const fits = left.filter((a) => { const now = on([...kept, a]); return before.every((p) => now.includes(p)) })
+    if (!fits.length) break
+    kept.push(fits[0])
+    left = left.filter((a) => a !== fits[0])
+  }
+  return scope.filter((a) => kept.includes(a))
+}
+
 /** Reads the AI's JSON answer; an answer it cannot read proposes nothing.
  *  With the description, an answer other than its question's default counts
  *  only when it rests on the description's words (restsOnDescription), and is
@@ -181,7 +204,8 @@ export function restsOnDescription(description: string, because: unknown): boole
  *  A question marked `guess` (who uses it, what it keeps about people) also
  *  takes an answer that asks for more than its default, as a guess: dropped,
  *  a shop that keeps its customers' names had no Personal data (live run of
- *  2026-12-22). */
+ *  2026-12-22). A guess that would switch a pack off is dropped too
+ *  (withoutLosses). */
 export function readHubProposal(text: string, packs: ConcernPack[], description?: string): HubProposal {
   const [from, to] = [text.indexOf('{'), text.lastIndexOf('}')]
   if (from < 0 || to < from) return { scope: [], packs: [], answers: [] }
@@ -193,16 +217,17 @@ export function readHubProposal(text: string, packs: ConcernPack[], description?
       packs.find((p) => p.concern?.scope?.group === group)?.concern?.scope?.questions.find((q) => q.key === key)
     const standsAsGuess = (a: { group: string; key: string; answer: string; because?: string }): boolean => {
       const q = scopeQuestion(a.group, a.key)
-      return description !== undefined && !!q?.guess && !!a.because?.trim() && !restsOnDescription(description, a.because)
+      return description !== undefined && !!q?.guess && typeof a.because === 'string' && !!a.because.trim() && !restsOnDescription(description, a.because)
         && q.options.findIndex((o) => o.value === a.answer || o.label === a.answer) > q.options.findIndex((o) => o.value === q.default)
     }
     // A default kept without the description's words keeps no "because":
     // the form shows a reason as the description's words only when it is.
     const quoted = <T extends { because?: string }>(a: T): T => (description === undefined || restsOnDescription(description, a.because) ? a : { ...a, because: undefined })
-    const scope = (Array.isArray(raw.scope) ? raw.scope : []).filter((a): a is { group: string; key: string; answer: string; because?: string } =>
+    const settled = (Array.isArray(raw.scope) ? raw.scope : []).filter((a): a is { group: string; key: string; answer: string; because?: string } =>
       !!a && typeof a.group === 'string' && typeof a.key === 'string' && typeof a.answer === 'string')
       .filter((a) => { const q = scopeQuestion(a.group, a.key); return standsAsGuess(a) || grounded(a.answer, a.because, [q?.default, q?.options.find((o) => o.value === q.default)?.label]) })
       .map((a): HubProposal['scope'][number] => (standsAsGuess(a) ? { ...a, because: undefined, guess: a.because!.trim() } : quoted(a)))
+    const scope = withoutLosses(packs, settled)
     const ids = new Set(packs.map((p) => p.id))
     const proposed = (Array.isArray(raw.packs) ? raw.packs : []).filter((p): p is { id: string; because: string } =>
       !!p && typeof p.id === 'string' && ids.has(p.id)).map((p) => ({ id: p.id, because: typeof p.because === 'string' ? p.because : '' }))

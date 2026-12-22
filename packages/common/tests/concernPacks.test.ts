@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { C4Node, C4Relation } from '../src/c4'
-import type { HubConcept, HubRadicalDoc, TemplateParam } from '../src/hubFormat'
+import { docToConcept, type HubConcept, type HubRadicalDoc, type TemplateParam } from '../src/hubFormat'
 import { builtInC4Metamodel, builtInGovernanceMetamodel } from '../src/metamodel'
-import { buildConcernInsert, concernPackProblems, CONCERN_GROUPS, coverWithDecision, metamodelProblem } from '../src/concerns'
+import { answersProblem, buildConcernInsert, concernPackProblems, CONCERN_GROUPS, coverWithDecision, decisionText, metamodelProblem } from '../src/concerns'
 
 const option = (value: string, description = `Pick ${value} when it fits.`) => ({ value, label: value, description })
 const question = (key: string): TemplateParam => ({ key, label: `${key}?`, defaultValue: 'a', options: [option('a'), option('b')] })
@@ -188,5 +188,18 @@ describe('coverWithDecision', () => {
     ])
     expect(coverWithDecision(pack, ['web'], model({ concern: 'authorization', status: 'proposed' }), relations)).toBeNull()
     expect(coverWithDecision(pack, ['web'], model({ concern: 'authorization, audit-trail', status: 'accepted' }), relations)).toBeNull()
+    expect(coverWithDecision(pack, ['web'], model({ concern: 'authorization', status: 'accepted', concern_outcome: 'not-needed' }), relations)).toBeNull()
+    // With answers of the person's own, only a decision that says the same.
+    const decided = model({ concern: 'authorization', status: 'accepted', decision: 'We do a.' })
+    expect(coverWithDecision(pack, ['web'], decided, relations, 'We do a.')!.rules).toEqual(['rule'])
+    expect(coverWithDecision(pack, ['web'], decided, relations, 'We do b.')).toBeNull()
+    expect(decisionText(docToConcept(good()), {})).toBe('We do a.')
+    expect(decisionText(docToConcept(good()), { A: 'b' })).toBe('We do b.')
+  })
+
+  it('a question for a number takes a plain number, its unit in the text (A number with its unit refused)', () => {
+    const asks = { templateParams: [{ key: 'SHARE', label: 'What share?', type: 'number' as const, defaultValue: '80' }] }
+    for (const value of ['80%', '24h', '1,000', '-1', 'about 5']) expect(answersProblem(asks, { SHARE: value }), value).toContain(`"${value}" is not a plain number, which SHARE asks for`)
+    for (const value of ['80', '99.9', '']) expect(answersProblem(asks, { SHARE: value }), value).toBeNull()
   })
 })

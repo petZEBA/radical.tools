@@ -6,7 +6,7 @@
 // answers bring in; All shows every variant at once. A number or a text is
 // typed in. Under the questions, what the pack rests on.
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { HubConcept, TemplateParam } from '@radical/common/hubFormat'
 import { answerDelta, everyVariant, packQuestions } from './conceptToDiagram'
 
@@ -34,6 +34,8 @@ const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
  *  empty is the default again, or for an empty place still empty. */
 function TypedAnswer({ question, value, onAnswer }: { question: TemplateParam; value: string; onAnswer: (value: string) => void }): React.ReactElement {
   const [draft, setDraft] = useState(value)
+  // The answer changed from outside the field (Defaults).
+  useEffect(() => setDraft(value), [value])
   const take = (): void => {
     const next = draft.trim() || (question.defaultValue ?? '')
     setDraft(next)
@@ -69,7 +71,7 @@ export function AnswersPanel({ concept, answers, shown, lastChange, onAnswer, on
       <div className="hub-answers-list">
         {questions.map((q) => (!q.options?.length ? (
           <TypedAnswer
-            key={`${q.key} ${answers?.[q.key] ?? ''}`}
+            key={`${concept.id} ${q.key}`}
             question={q}
             value={answers?.[q.key] ?? q.defaultValue ?? ''}
             onAnswer={(value) => onAnswer(q.key, value)}

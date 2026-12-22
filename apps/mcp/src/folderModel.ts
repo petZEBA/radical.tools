@@ -410,7 +410,7 @@ export class FolderModel {
     const relations = byId(data.relations)
     const packs = this.forge.concernPacks()
     const named = (id: string) => `${nodes[id].label} (${id})`
-    const unbound = unboundDecisions(packs, nodes, relations, mm).filter((u) => !concept || packs.find((p) => p.id === concept)?.concern.id === u.concern)
+    const unbound = unboundDecisions(packs, nodes, relations, mm).filter((u) => !concept || u.pack?.id === concept)
     const open = concernStatuses(packs, nodes, relations, profile).filter((s) => s.open.length && (!concept || s.pack.id === concept))
     const about = concept ? [] : ['', ...profileLines(packs, profile, !!open.length)]
     if (brief) {
@@ -427,7 +427,7 @@ export class FolderModel {
           `- ADR "${adr.label}" (${adr.id}) settles the concern "${concern}" but constrains no element.${bindTo.length ? ` Bind it to ${bindTo.map(named).join(', ')}, which the concern applies to.` : ' Nothing in the model is what the concern applies to yet.'}${checks.length ? ` Its fitness functions: ${checks.map(named).join(', ')}.` : ''}`)] : []),
       ...(open.length ? ['', 'Unaddressed concerns (warnings of radical check\'s concern-unaddressed). Each is settled by an accepted ADR marked with the concern that constrains the elements, or the system containing them: ask the user the questions, then forge_import_hub_concept with conceptId, their answers and bindTo.',
         ...open.flatMap(({ pack, open: ids, pending }) => {
-          const imported = unbound.filter((u) => u.concern === pack.concern.id)
+          const imported = unbound.filter((u) => u.pack?.id === pack.id)
           const suggestions = bindSuggestions(pack, nodes, relations, mm)
           const cover = suggestedCover(suggestions)
           const waiting = alreadyProposed(pack, nodes)
@@ -572,6 +572,7 @@ export class FolderModel {
     const questions = packs.find((p) => p.concern.scope)?.concern.scope?.questions ?? []
     const problem = profileProblem(questions, answers as Record<string, unknown>)
     if (problem) return { ok: false, text: `set_project_profile: ${problem}` }
+    // An answer check.json has that no question does gives way to the default.
     const profile = fullScopeAnswers(questions, { ...(await this.checkConfig())?.profile, ...(answers as ScopeAnswers) })
     const saved = await this.writeProfile(profile)
     return { ok: true, text: [saved || 'The project profile already says so.', ...profileLines(packs, profile, false)].join('\n') }

@@ -376,6 +376,14 @@ describe('radical check: concerns', () => {
     expect(concerns(decide(shop(), 'sys', { decision: 'Nobody signs in: everything is public.' }))).toEqual([])
   })
 
+  it('an ADR that says an older pack was not needed settles nothing of the practice that took its place; one that decided it does (Not needed before, asked again)', () => {
+    const newer: ConcernPack = { ...pack, concern: { ...pack.concern, id: 'authorization', formerly: ['tenant-isolation'] } }
+    const open = (props: Record<string, unknown>) => checkModel(decide(shop(), 'sys', props), {}, { concerns: [newer] }).findings.filter((f) => f.rule === 'concern-unaddressed').length
+    expect(open({ concern: 'backup, tenant-isolation', concern_outcome: 'not-needed' })).toBe(1)
+    expect(open({ concern: 'backup, authorization', concern_outcome: 'not-needed' })).toBe(0)
+    expect(open({ concern: 'tenant-isolation', decision: 'Each customer has a database.' })).toBe(0)
+  })
+
   it('goes by the project profile of check.json: a pack that is off is not reported, without a profile every pack is (Pack that is off is not reported)', () => {
     const SIZE = { key: 'SIZE', label: 'How large?', default: 'small', options: [{ value: 'small', label: 'small', description: 's' }, { value: 'team', label: 'a team', description: 't' }] }
     const forTeams: ConcernPack = { ...pack, concern: { ...pack.concern, scope: { group: 'project', questions: [SIZE], when: [{ SIZE: ['team'] }] } } }
@@ -385,6 +393,14 @@ describe('radical check: concerns', () => {
     expect(found({ SIZE: 'small' })).toEqual([])
     // A question left out counts as its default.
     expect(found({})).toEqual([])
+    // An answer or a question there is none of is an error, and counts as the default (Misspelt profile answer).
+    const wrong = checkModel(shop(), { profile: { SIZE: 'Team', CROWD: 'big' } }, { concerns: [forTeams] })
+    expect(wrong.findings.filter((f) => f.rule === 'project-profile').map((f) => [f.severity, f.path, f.message])).toEqual([
+      ['error', 'check.json', 'check.json\'s profile: "Team" is not an answer to SIZE; it is one of small, team.'],
+      ['error', 'check.json', 'check.json\'s profile: the project profile has no question CROWD; it asks SIZE.'],
+    ])
+    expect(found({ SIZE: 'Team' })).toEqual(found({}))
+    expect(checkModel(shop(), { profile: { SIZE: 'team' } }, { concerns: [forTeams] }).findings.filter((f) => f.rule === 'project-profile')).toEqual([])
     expect(parseCheckConfig('{ "profile": { "SIZE": "team" } }').profile).toEqual({ SIZE: 'team' })
     expect(() => parseCheckConfig('{ "profile": ["team"] }')).toThrow('"profile" is an object of answers')
     expect(() => parseCheckConfig('{ "profile": { "SIZE": 3 } }')).toThrow('"profile" is an object of answers')
