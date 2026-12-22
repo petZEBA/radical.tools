@@ -922,12 +922,13 @@ describe('forge_import_hub_concept', () => {
     const { model, ids } = await shop()
     const imported = async (conceptId: string, answers = {}) => (await model.call('forge_import_hub_concept', { conceptId, answers, bindTo: ids.get('shop') })).text
     const backup = await imported('concern-backup-recovery', { LOSS: '6' })
-    expect(backup).toMatch(/To measure, .*metricsOut.*\n {2}- .+: backup\.age <= 6 h\n/)
+    expect(backup).toMatch(/To measure\. .*radical sense sarif.*metricsOut.*\n {2}- .+: backup\.age <= 6 h\n/)
     expect(backup).toContain('- Backups are out of reach: backup.deletable-copies == 0')
     expect(await imported('concern-integrations')).toMatch(/To test: write the test the rule describes and bind it with set_verification:\n {2}- .+ \([\w-]+\)/)
     expect(backup).toMatch(/For a person, who records it with radical sense review "<name>" --passed --by <who>:\n {2}- .+: every 90d/)
     expect(await imported('concern-ci-cd')).toMatch(/Measured by a built-in sensor, once radical sense runs:\n {2}- Merge only through the gate: github-actions/)
-    expect(await imported('concern-ci-cd', { HOST: 'other' })).toContain('- Merge only through the gate: ci.required-checks >= 1')
+    expect(await imported('concern-ci-cd')).toMatch(/For a person, .*\n {2}- Merge only through the gate: every 90d/)
+    expect(await imported('concern-ci-cd', { HOST: 'other' })).toContain('- Merge only through the gate: ci.required-checks >= 1\n')
   })
 
   it('binds a concern pack to several elements', async () => {
@@ -1058,7 +1059,7 @@ describe('concern packs in a Forge run', () => {
       const preview = await call(client, 'forge_hub_check', { scope })
       expect(preview).toContain('- concern-authentication | Authentication')
       const off = preview.slice(preview.indexOf('Off (the user may still add one with keep):'))
-      expect(off).toContain('- concern-accessibility | Accessibility: on when Users: customers or anyone')
+      expect(off).toContain('- concern-accessibility | Accessibility: on when customers use it')
       const keep = concernPacks(buildIndex(readCatalogue(CATALOGUE_DIR))).map((p) => p.id).filter((id) => preview.slice(0, preview.indexOf('Off (')).includes(`- ${id} |`) && id !== 'concern-code-quality')
       const applied = await call(client, 'forge_hub_check', { scope, apply: true, keep })
       expect(applied).toContain('Authentication ("Storefront")')

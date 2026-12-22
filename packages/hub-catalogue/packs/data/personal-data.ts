@@ -29,6 +29,11 @@ const spec: PackSpec = {
           label: 'the EU/EEA and countries the EU finds adequate',
           description: 'You need a supplier from the UK, Switzerland, Japan or another country on the Commission\'s list.',
         },
+        {
+          value: 'listed',
+          label: 'the countries on our own list',
+          description: 'EU law does not bind you, or a lawyer has settled more countries. Keep the list in the repository.',
+        },
       ],
     },
     { key: 'MONTHS', title: 'How long', label: 'After how many months without use is it erased?', default: '24', number: true },
@@ -45,8 +50,8 @@ const spec: PackSpec = {
     {
       id: 'erased',
       label: 'Erased everywhere',
-      rule: '0 people are still in a database, log or export 30 days after they asked to be erased, except what the law says to keep.',
-      measured: 'Every night, count the requests older than 30 days that are still open or whose person is still found in a store. Keep a made-up person among the erased, so that the search itself is tried.',
+      rule: '0 people are still in a database, log or export 30 days after they asked to be erased, or after {{MONTHS}} months without use, except what the law says to keep.',
+      measured: 'Every night, count the people past either date who are still found in a store, and the requests older than 30 days that are still open. Keep a made-up person among the erased, so that the search itself is tried.',
       metrics: 'personal-data.overdue-erasures == 0',
       characteristic: 'security',
       trigger: 'nightly',

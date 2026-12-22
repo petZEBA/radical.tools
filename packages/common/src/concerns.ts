@@ -153,7 +153,7 @@ export function profileLines(packs: ConcernPack[], profile: ScopeAnswers | undef
   const off = packs.filter((p) => !packIsOn(p, full))
   return [
     `Project profile: ${questions.map((q) => `${q.key} = ${full[q.key]} (${q.options.find((o) => o.value === full[q.key])?.label ?? 'no answer of the profile'})`).join(', ')}. ${packs.length - off.length} of the Hub's ${packs.length} packs are on: ${packs.filter((p) => !off.includes(p)).map((p) => p.name).join(', ')}.`,
-    ...(off.length ? ['Off, and what would switch each on:', ...off.map((p) => `- ${p.name}: ${whyOff(p.concern.scope, full)}`)] : []),
+    ...(off.length ? ['Off, and when each would be on:', ...off.map((p) => `- ${p.name}: ${whyOff(p.concern.scope, full)}`)] : []),
   ]
 }
 
@@ -168,6 +168,18 @@ function adrsByConcern(nodes: Record<string, C4Node>): Map<string, C4Node[]> {
   const out = new Map<string, C4Node[]>()
   for (const n of Object.values(nodes)) if (n.type === 'adr') for (const concern of concernsOf(n)) addTo(out, concern, n)
   return out
+}
+
+/** The concerns whose mark on an ADR counts for the pack: its own and those
+ *  of the packs it took the place of. */
+const marksOf = (pack: Pick<ConcernPack, 'concern'>): string[] => [pack.concern.id, ...(pack.concern.formerly ?? [])]
+
+/** The pack's decision, where the model has one already: an ADR marked with
+ *  its concern that is accepted, else one still proposed. */
+export function decisionMade(pack: Pick<ConcernPack, 'concern'>, nodes: Record<string, C4Node>): C4Node | undefined {
+  const marks = marksOf(pack)
+  const marked = Object.values(nodes).filter((n) => n.type === 'adr' && concernsOf(n).some((c) => marks.includes(c)))
+  return ['accepted', 'proposed'].map((status) => marked.find((n) => prop(n, 'status') === status)).find(Boolean)
 }
 
 /** Whether `id`, or an element that contains it, is in `settled`. */
@@ -191,7 +203,7 @@ export function concernStatuses(packs: ConcernPack[], nodes: Record<string, C4No
     const targets = concernTargets(pack, nodes, relations, asked)
     if (!targets.length) continue
     // An ADR of a pack this one took the place of settles it too.
-    const marked = [...new Set([pack.concern.id, ...(pack.concern.formerly ?? [])].flatMap((id) => adrsBy.get(id) ?? []))]
+    const marked = [...new Set(marksOf(pack).flatMap((id) => adrsBy.get(id) ?? []))]
     const settled = new Set(marked.filter((n) => prop(n, 'status') === 'accepted').flatMap((n) => constrained.get(n.id) ?? []))
     out.push({ pack, targets, open: targets.filter((id) => !within(id, settled, nodes)), pending: marked.filter((n) => prop(n, 'status') === 'proposed') })
   }
@@ -471,19 +483,19 @@ function concernView(name: string, insert: ConceptInsert, options: ConcernInsert
  *  measure, the tests to bind, the reviews a person makes. */
 export function leftToCheck(nodes: Record<string, C4Node>): string[] {
   const rules = Object.values(nodes).filter((n) => n.type === 'fitness-fn')
-  const conditions = (n: C4Node): string => prop(n, 'metrics').split('\n').join(' and ')
+  const conditions = (n: C4Node): string => prop(n, 'metrics').split('\n').filter((line) => !line.startsWith('review(')).join(' and ')
   const list = (of: C4Node[], line: (n: C4Node) => string): string[] => of.map((n) => `  - ${line(n)}`)
   const measured = rules.filter((n) => prop(n, 'metrics') && prop(n, 'measure'))
-  const reviewed = rules.filter((n) => prop(n, 'invocation') === 'manual')
-  const counted = rules.filter((n) => prop(n, 'metrics') && !measured.includes(n) && !reviewed.includes(n))
+  const reviewed = rules.filter((n) => /^review\(/m.test(prop(n, 'metrics')))
+  const counted = rules.filter((n) => prop(n, 'metrics') && !measured.includes(n) && prop(n, 'invocation') !== 'manual')
   const tested = rules.filter((n) => !prop(n, 'metrics'))
   return [
     ...(measured.length ? ['Measured by a built-in sensor, once radical sense runs:', ...list(measured, (n) => `${n.label}: ${prop(n, 'measure')}`)] : []),
     ...(counted.length ? [
-      'To measure, each with a script of the repository that counts what the rule\'s description says and writes the number under the name below. Name the script in .radical/sensors/sensors.json ({ "sensors": { "<name>": { "command": "…" } } }) and in the rule\'s measure; it writes to the metricsOut of its --context: { "format": "radical-metrics", "version": 1, "source": "<name>", "at": "<ISO time>", "measurements": [{ "metric": "…", "value": 0, "unit": "…" }] }. Try it once on something that breaks the rule. Or change the condition to the metric of a sensor the repository has:',
+      'To measure. Where the rule\'s description gives a radical sense sarif command, no script is needed: name it in .radical/sensors/sensors.json ({ "sensors": { "<name>": { "adapter": "sarif", "args": ["<file>", "--metric", "…"] } } }) and in the rule\'s measure. Else each with a script of the repository that counts what the rule\'s description says and writes the number under the name below. Name the script in .radical/sensors/sensors.json ({ "sensors": { "<name>": { "command": "…" } } }) and in the rule\'s measure; it writes to the metricsOut of its --context: { "format": "radical-metrics", "version": 1, "source": "<name>", "at": "<ISO time>", "measurements": [{ "metric": "…", "value": 0, "unit": "…" }] }. Try it once on something that breaks the rule. Or change the condition to the metric of a sensor the repository has:',
       ...list(counted, (n) => `${n.label}: ${conditions(n)}`)] : []),
     ...(tested.length ? ['To test: write the test the rule describes and bind it with set_verification:', ...list(tested, (n) => `${n.label} (${n.id})`)] : []),
-    ...(reviewed.length ? ['For a person, who records it with radical sense review "<name>" --passed --by <who>:', ...list(reviewed, (n) => `${n.label}: every ${prop(n, 'every')}`)] : []),
+    ...(reviewed.length ? ['For a person, who records it with radical sense review "<name>" --passed --by <who>:', ...list(reviewed, (n) => `${n.label}: every ${prop(n, 'every') || prop(n, 'max_age')}`)] : []),
   ]
 }
 
@@ -527,6 +539,7 @@ export function concernPackProblems(doc: HubRadicalDoc): string[] {
     ...doc.nodes.flatMap((n) => elementProblems(n, doc.hub.templateParams ?? [])),
     ...decisionProblems(doc, concern.id),
     ...ruleProblems(doc),
+    ...uncheckedNumbers(doc),
     ...textProblems(doc),
   ]
 }
@@ -606,6 +619,14 @@ function ruleProblems(doc: HubRadicalDoc): string[] {
     if (measured.length > PACK_LIMITS.measured) errors.push(`fitness function "${f.id}": how it is measured takes ${measured.length} characters, over ${PACK_LIMITS.measured}`)
   }
   return errors
+}
+
+/** A number the pack asks for that no rule holds the project to: the
+ *  decision promises it, and nothing would say that it is broken. */
+function uncheckedNumbers(doc: HubRadicalDoc): string[] {
+  const rules = doc.nodes.filter((n) => n.type === 'fitness-fn').map((f) => `${String(f.description ?? '').split(`\n\n${MEASURED_BY}`)[0]} ${String(f.metrics ?? '')}`)
+  return (doc.hub.templateParams ?? []).filter((q) => q.type === 'number' && !rules.some((r) => r.includes(`{{${q.key}}}`)))
+    .map((q) => `question ${q.key} asks for a number that no rule checks`)
 }
 
 const TOKENS = /\{\{([A-Z0-9_]+)\}\}/g

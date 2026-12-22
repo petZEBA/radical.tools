@@ -54,11 +54,20 @@ texts read until it is given, `hint` says what belongs there, and the decision
 is proposed until then, unless the place is `optional`.
 
 A rule is checked in one way, which its spec says: `metrics`, the condition of
-a rule that counts something (one for each answer where the limit depends on
-it), whose metric name means the same in every pack; `sensor`, the same with a
+a rule that counts something, whose metric name means the same in every pack; `sensor`, the same with a
 built-in sensor that measures it; `manual`, a person's review; or `tested`, for
 behaviour, which the team's test checks. The repository brings what measures a
-metric (ADR *Packs name the metric, repositories measure it*).
+metric (ADR *Packs name the metric, repositories measure it*); where common
+tools write SARIF, the rule's `measured` gives the `radical sense sarif <file>
+--metric <name>=…` command that needs no script.
+
+- `confirmed: '90d'` beside a number that says less than the rule: a person's
+  review joins the condition, and the rule passes only with both.
+- A limit that old violations may exceed asks for today's number
+  (`x.count <= {{COUNT}}`, default 0), never `<= baseline`: a baseline is the
+  median of earlier runs somebody has to keep, and is not judged without them.
+- A number a pack asks for must be in one of its rules; the build refuses it
+  otherwise.
 
 A pack's `words` are what people search for when they mean it (login, GDPR,
 rollback): the Hub's and Studio's searches read them, and nothing shows them.

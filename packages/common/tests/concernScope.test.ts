@@ -4,9 +4,9 @@ import type { TemplateParam } from '../src/hubFormat'
 
 const QUESTIONS: ScopeQuestion[] = [
   { key: 'USE', label: 'What is it for?', default: 'business', options: [
-    { value: 'personal', label: 'own use', description: 'A hobby project.', others: 'more than own use' },
-    { value: 'business', label: 'an organisation runs it', description: 'A company runs it.' },
-    { value: 'product', label: 'a product', description: 'Shipped to others.' },
+    { value: 'personal', label: 'own use', description: 'A hobby project.' },
+    { value: 'business', label: 'an organisation runs it', description: 'A company runs it.', says: 'an organisation runs it', orMore: 'it is more than a hobby' },
+    { value: 'product', label: 'a product', description: 'Shipped to others.', says: 'it is sold' },
   ] },
   { key: 'TEAM', title: 'Team', label: 'Who builds it?', default: 'small', options: [
     { value: 'small', label: 'one or two', description: 'One or two developers.' },
@@ -32,12 +32,14 @@ describe('the project profile', () => {
 
   it('says in words what switches a pack on, and which answers are none of the profile\'s (Answer switches a pack on)', () => {
     const rule = scope([{ USE: ['product'] }, { USE: ['business'], TEAM: ['team'] }])
-    expect(whyOff(rule, {})).toBe('What is it for?: a product; or What is it for?: an organisation runs it, and Team: a team')
+    expect(whyOff(rule, {})).toBe('it is sold; or an organisation runs it and Team: a team')
     expect(whyOff(rule, { TEAM: 'team' })).toBe('')
-    expect(whyOn(rule, { TEAM: 'team' })).toBe('What is it for?: an organisation runs it, and Team: a team')
+    expect(whyOn(rule, { TEAM: 'team' })).toBe('an organisation runs it and Team: a team')
     expect(whyOn(rule, {})).toBe('')
     // Every answer but one is said as one thing, where the question says how.
-    expect(whyOff(scope([{ USE: ['business', 'product'] }]), { USE: 'personal' })).toBe('What is it for?: more than own use')
+    expect(whyOff(scope([{ USE: ['business', 'product'] }]), { USE: 'personal' })).toBe('it is more than a hobby')
+    // The condition met, not the answer given: that is the reason.
+    expect(whyOn(scope([{ USE: ['business', 'product'] }]), { USE: 'product' })).toBe('it is more than a hobby')
     expect(whyOn(scope(), {})).toBe('every project')
     expect(profileProblem(QUESTIONS, { USE: 'product' })).toBeNull()
     expect(profileProblem(QUESTIONS, { SIZE: 'big' })).toBe('the project profile has no question SIZE; it asks USE, TEAM')

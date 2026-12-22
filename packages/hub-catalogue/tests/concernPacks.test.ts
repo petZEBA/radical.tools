@@ -51,7 +51,10 @@ describe('concern packs', () => {
     expect(problemsWith({ tested: undefined })).toEqual([expect.stringContaining('says no way it is checked')])
     expect(problemsWith({ tested: true, metrics: 'x.count == 0' })).toEqual([expect.stringContaining('says more than one way it is checked')])
     expect(problemsWith({ metrics: 'as few as we can' })).toEqual([expect.stringContaining('metrics line "as few as we can"')])
-    expect(problemsWith({ metrics: { key: 'NOPE', by: { fix: 'x.count == 0' } } })).toEqual([expect.stringContaining('not one for each answer to NOPE')])
+    // A person beside the number, for what it does not say.
+    expect(problemsWith({ metrics: 'x.count >= 1', confirmed: '90d' })).toEqual([])
+    expect(problemsWith({ metrics: 'x.count >= 1', confirmed: 'often' })).toEqual([expect.stringContaining('confirmed "often" is no period')])
+    expect(problemsWith({ confirmed: '90d' })).toEqual([expect.stringContaining('counts nothing')])
   })
 
   it('every rule brings its condition, its review or says that a test checks it, and a metric means one thing in all packs (Pack rules carry conditions)', () => {
@@ -63,7 +66,8 @@ describe('concern packs', () => {
       for (const n of built) {
         if (r.tested) expect(n.metrics, at).toBeUndefined()
         else if (r.manual) expect(n, at).toMatchObject({ metrics: `review(${r.label}) passed`, max_age: r.every })
-        else expect(n.metrics, at).toBeTruthy()
+        else if (r.confirmed) expect(n, at).toMatchObject({ metrics: `${conditionLines(r)}\nreview(${r.label}) passed`, max_age: r.confirmed })
+        else expect(n.metrics, at).toBe(conditionLines(r))
         // Only a built-in sensor is named; the project's own is its own to name.
         if (!r.sensor) expect(n.measure, at).toBeUndefined()
       }
@@ -79,27 +83,27 @@ describe('concern packs', () => {
 
   it('a counted rule is judged by the number any sensor of the repository writes (Counted rule judged by any sensor)', () => {
     const { doc } = packs.find((p) => p.doc.hub.id === 'concern-module-boundaries')!
-    const outcome = (existing: string, cycles?: number, before?: number) => {
+    const outcome = (today: string, cycles?: number) => {
       const data = shopModel()
       let id = 0
       const insert = buildConcernInsert(docToConcept(doc), {
-        answers: { EXISTING: existing }, elements: [data.nodes.find((n) => n.id === 'sys')!], metamodel: data.metamodel, today: '2026-12-22', newId: () => `n${++id}`, place: () => ({ x: 0, y: 0 }),
+        answers: { CYCLES: today }, elements: [data.nodes.find((n) => n.id === 'sys')!], metamodel: data.metamodel, today: '2026-12-22', newId: () => `n${++id}`, place: () => ({ x: 0, y: 0 }),
       })
       data.nodes.push(...Object.values(insert.nodes)); data.relations.push(...Object.values(insert.relations))
       const rule = Object.values(insert.nodes).find((n) => n.label === 'No new cycle') as unknown as Record<string, string>
       expect(rule.measure).toBeUndefined()
       const measured = (value: number, at: string): Measurement[] => [{ metric: 'modules.cycles', labels: {}, source: 'our-script', value, at }]
       const found = checkModel(data, {}, {
-        measurements: cycles === undefined ? [] : measured(cycles, '2026-12-22T10:00:00Z'), baseline: before === undefined ? [] : measured(before, '2026-12-21T10:00:00Z'), now: Date.parse('2026-12-22T11:00:00Z'),
+        measurements: cycles === undefined ? [] : measured(cycles, '2026-12-22T10:00:00Z'), now: Date.parse('2026-12-22T11:00:00Z'),
       }).findings.filter((f) => f.nodeId === rule.id && f.rule.startsWith('metric-')).map((f) => f.rule)
       return { condition: rule.metrics, found }
     }
-    expect(outcome('fix')).toEqual({ condition: 'modules.cycles == 0', found: ['metric-not-measured'] })
-    expect(outcome('fix', 1).found).toEqual(['metric-failed'])
-    expect(outcome('fix', 0).found).toEqual([])
-    // Old ones may stay: no more than there were.
-    expect(outcome('freeze', 3, 3)).toEqual({ condition: 'modules.cycles <= baseline', found: [] })
-    expect(outcome('freeze', 4, 3).found).toEqual(['metric-failed'])
+    expect(outcome('0')).toEqual({ condition: 'modules.cycles <= 0', found: ['metric-not-measured'] })
+    expect(outcome('0', 1).found).toEqual(['metric-failed'])
+    expect(outcome('0', 0).found).toEqual([])
+    // Old ones may stay: no more than there are today, and no earlier measurement is needed to say so.
+    expect(outcome('3', 3)).toEqual({ condition: 'modules.cycles <= 3', found: [] })
+    expect(outcome('3', 4).found).toEqual(['metric-failed'])
   })
 
   it('every fitness function states its characteristic, scope, cadence and invocation', () => {
@@ -126,12 +130,12 @@ describe('concern packs', () => {
     const team = brings('concern-ci-cd', { APPROVE: 'person', HOST: 'github' })
     expect(team.decision).toContain('a second person has approved it')
     expect(team.rules.map((r) => [r.label, r.metrics])).toEqual([
-      ['Merge only through the gate', 'ci.required-checks >= 1'],
+      ['Merge only through the gate', 'ci.required-checks >= 1\nreview(Merge only through the gate) passed'],
       ['A second person approves', 'ci.required-reviews >= 1'],
       ['An answer in ten minutes', 'ci.pr.duration.p90 <= 10 min'],
     ])
     const alone = brings('concern-ci-cd', { APPROVE: 'gate', HOST: 'other' })
-    expect(alone.rules.map((r) => [r.label, r.metrics])).toEqual([['Merge only through the gate', 'ci.required-checks >= 1'], ['An answer in ten minutes', 'ci.pr.duration.p90 <= 10 min']])
+    expect(alone.rules.map((r) => [r.label, r.metrics])).toEqual([['Merge only through the gate', 'ci.required-checks >= 1\nreview(Merge only through the gate) passed'], ['An answer in ten minutes', 'ci.pr.duration.p90 <= 10 min']])
     // The same numbers, but only GitHub's come from a sensor Radical has.
     expect([team.rules, alone.rules].map((rules) => rules.map((r) => r.measure ?? 'own'))).toEqual([['github-actions', 'github-actions', 'github-actions'], ['own', 'own']])
   })
@@ -143,6 +147,8 @@ describe('concern packs', () => {
       expect(gate.rules[0].text).toContain(check)
     }
     expect(gate.decision).toContain('Container images and infrastructure code are scanned too')
+    const tests = brings('concern-tests', { COVERAGE: '70' })
+    expect(tests.rules.map((r) => [r.label, r.metrics])).toEqual([['New code is tested', 'tests.changed-lines-covered >= 70 %'], ['Main journeys are tested', undefined], ['No test by chance', 'tests.flaky == 0']])
     const speed = brings('concern-performance', { API_MS: '250' })
     expect(speed.rules[0].text).toContain('95 of 100 requests are answered within 250 ms')
     expect(speed.rules[1].text).toMatch(/2\.5 s \(LCP\).*200 ms \(INP\).*0\.1 \(CLS\)/)
@@ -158,16 +164,21 @@ describe('concern packs', () => {
     expect(use.rules.map((r) => r.label)).toEqual(['New people manage alone', 'One navigation, clear links', 'Errors help'])
   })
 
-  it('a rule says what the answer about old violations says (Practices of delivery, speed and use)', () => {
-    for (const id of ['concern-code-quality', 'concern-module-boundaries', 'concern-accessibility']) {
-      const frozen = brings(id, { EXISTING: 'freeze' })
-      const none = brings(id, { EXISTING: 'fix' })
-      const counted = (p: typeof frozen, words: string) => p.rules.filter((r) => r.text.split('\n')[0].includes(words)).length
-      expect(frozen.decision, id).toContain('the old ones may only go down')
-      expect(counted(frozen, 'the old ones may only go down, and no new one is allowed'), id).toBeGreaterThan(0)
-      expect(counted(none, 'none is allowed, old or new'), id).toBe(counted(frozen, 'the old ones may only go down, and no new one is allowed'))
-      expect(counted(none, 'may only go down'), id).toBe(0)
+  it('old violations may stay up to the number there are today, and every number a pack asks for is checked by a rule (Practices of delivery, speed and use)', () => {
+    for (const [id, key, metric] of [
+      ['concern-code-quality', 'ERRORS', 'code.linter-errors'], ['concern-code-quality', 'COMPLEX', 'code.complex-functions'],
+      ['concern-module-boundaries', 'CYCLES', 'modules.cycles'], ['concern-module-boundaries', 'IMPORTS', 'modules.internal-imports'], ['concern-accessibility', 'VIOLATIONS', 'a11y.violations'],
+    ]) {
+      expect(brings(id, {}).rules.map((r) => r.metrics), id).toContain(`${metric} <= 0`)
+      const old = brings(id, { [key]: '12' })
+      expect(old.rules.find((r) => r.metrics === `${metric} <= 12`)?.text, `${id} ${key}`).toContain('12')
+      expect(old.decision, id).toContain('it only goes down')
     }
+    // No limit waits for earlier measurements somebody has to keep.
+    for (const spec of specs) for (const r of spec.rules) expect(conditionLines(r), `${spec.id} ${r.id}`).not.toContain('baseline')
+    const { doc } = packs.find((p) => p.doc.hub.id === 'concern-personal-data')!
+    const promised = { ...doc, nodes: doc.nodes.map((n) => (typeof n.description === 'string' ? { ...n, description: n.description.split('{{MONTHS}}').join('24') } : n)) }
+    expect(concernPackProblems(promised)).toEqual(['question MONTHS asks for a number that no rule checks'])
   })
 
   it('Technology stack names no technology and settles nothing until the team has written its stack and the reason (Stack left open, then written)', () => {

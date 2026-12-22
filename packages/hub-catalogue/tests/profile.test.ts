@@ -24,6 +24,9 @@ const SHOP = { SIZE: 'small', USERS: 'public', DATA: 'personal', API: 'no', DOWN
 const PUBLIC_SITE = { SIZE: 'small', USERS: 'public', DATA: 'none', API: 'no', DOWNTIME: 'day' }
 const LARGE = { SIZE: 'teams', USERS: 'public', DATA: 'sensitive', API: 'yes', DOWNTIME: 'hour' }
 
+/** What data about people needs, however small the project is. */
+const PROTECTION = ['authentication', 'authorization', 'backup-recovery', 'untrusted-input']
+
 describe('the project profile', () => {
   it('every pack carries the five questions and its own rule on their answers (Every pack has its profile rule)', () => {
     expect(PROFILE.map((q) => q.key)).toEqual(['SIZE', 'USERS', 'DATA', 'API', 'DOWNTIME'])
@@ -37,15 +40,24 @@ describe('the project profile', () => {
 
   it('gives a prototype, an internal tool, a small shop and a large system the packs each needs (Packs fitted to four projects)', () => {
     expect(on(PROTOTYPE)).toEqual(['dependencies', 'secrets'])
-    expect(on(INTERNAL)).toEqual(['authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'integrations', 'module-boundaries', 'secrets', 'technology-stack'])
+    expect(on({ ...PROTOTYPE, DATA: 'personal' })).toEqual(expect.arrayContaining(PROTECTION))
+    expect(on(INTERNAL)).toEqual(['authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption', 'integrations', 'module-boundaries', 'secrets', 'technology-stack', 'tests', 'untrusted-input'])
     expect(on(SHOP)).toEqual([
       'accessibility', 'authentication', 'authorization', 'backup-recovery', 'ci-cd', 'code-quality', 'dependencies', 'encryption',
-      'integrations', 'observability', 'performance', 'personal-data', 'safe-releases', 'secrets', 'technology-stack', 'untrusted-input', 'usability',
+      'integrations', 'observability', 'performance', 'personal-data', 'safe-releases', 'secrets', 'technology-stack', 'tests', 'untrusted-input', 'usability',
     ])
     expect(on(LARGE)).toHaveLength(packs.length)
     // Nobody signs in to a public site that keeps nothing about people.
-    expect(on(PUBLIC_SITE)).toContain('accessibility')
+    expect(on(PUBLIC_SITE)).toEqual(expect.arrayContaining(['accessibility', 'encryption']))
     expect(on(PUBLIC_SITE).filter((id) => id === 'authentication' || id === 'authorization')).toEqual([])
+  })
+
+  it('data about people switches on what protects it, whatever else the profile says (Personal data in every profile)', () => {
+    const unprotected = answerCombinations(PROFILE).filter((p) => p.DATA !== 'none')
+      .flatMap((p) => PROTECTION.filter((id) => !on(p).includes(id)).map((id) => `${id}: ${JSON.stringify(p)}`))
+    expect(unprotected).toEqual([])
+    // Nor is a system that must be back in hours left without a backup.
+    expect(answerCombinations(PROFILE).filter((p) => p.DOWNTIME !== 'day' && !on(p).includes('backup-recovery'))).toEqual([])
   })
 
   // The exception is the ADR's: staff always sign in, the public only where
@@ -64,7 +76,7 @@ describe('the project profile', () => {
 
   // A ceiling, lowered as packs bring less and raised only with a
   // practice added to the Hub, never to let a pack grow.
-  it('a small shop gets at most 17 packs, 61 elements and no requirement (Hub weight of a small system held)', () => {
+  it('a small shop gets at most 18 packs, 65 elements and no requirement (Hub weight of a small system held)', () => {
     let id = 0
     const nodes = packs.filter((p) => packIsOn(p, SHOP)).flatMap((p) => {
       const insert = buildConcernInsert(docToConcept(entries.find(({ doc }) => doc.hub.id === p.id)!.doc), {
@@ -73,8 +85,8 @@ describe('the project profile', () => {
       })
       return Object.values(insert.nodes)
     })
-    expect(on(SHOP).length).toBeLessThanOrEqual(17)
-    expect(nodes.length).toBeLessThanOrEqual(61)
+    expect(on(SHOP).length).toBeLessThanOrEqual(18)
+    expect(nodes.length).toBeLessThanOrEqual(65)
     expect(nodes.filter((n) => n.type !== 'adr' && n.type !== 'fitness-fn')).toEqual([])
   })
 })

@@ -26,7 +26,7 @@ import { DocumentManagerModal } from './DocumentManager'
 import { AISettingsModal } from './AISettingsModal'
 import { AboutDialog } from './AboutDialog'
 import { HubImportModal } from './HubImportModal'
-import { OPEN_HUB_EVENT } from '../persistence/inspector'
+import { OPEN_HUB_EVENT, type OpenHubDetail } from '../persistence/inspector'
 import { RadicalForgeModal } from './RadicalForgeModal'
 import { AgentForgeModal } from './AgentForgeModal'
 import { AgentAssayModal } from './AgentAssayModal'
@@ -931,24 +931,28 @@ export function Toolbar(): React.ReactElement {
   const [hubOpen, setHubOpen] = useState(false)
   const [hubPreselectedIds, setHubPreselectedIds] = useState<string[] | undefined>(undefined)
   const [hubBindTo, setHubBindTo] = useState<string | undefined>(undefined)
+  const [hubProfile, setHubProfile] = useState<OpenHubDetail['profile']>(undefined)
   const handleOpenHub = useCallback(() => {
     setHubPreselectedIds(undefined)
     setHubBindTo(undefined)
+    setHubProfile(undefined)
     setHubOpen(true)
   }, [])
   const handleCloseHub = useCallback(() => {
     setHubOpen(false)
     setHubPreselectedIds(undefined)
     setHubBindTo(undefined)
+    setHubProfile(undefined)
   }, [])
   // The Inspector's concern finding opens the modal on its pack, bound to
   // the element the concern applies to (persistence/inspector.ts, openConcern),
   // and a Hub link (?hub=id1,id2) on its packs once a model is open (App).
   useEffect(() => {
     const onOpen = (e: Event): void => {
-      const { ids, bindTo } = (e as CustomEvent<{ ids: string[]; bindTo?: string }>).detail
+      const { ids, bindTo, profile } = (e as CustomEvent<OpenHubDetail>).detail
       setHubPreselectedIds(ids)
       setHubBindTo(bindTo)
+      setHubProfile(profile)
       setHubOpen(true)
     }
     window.addEventListener(OPEN_HUB_EVENT, onOpen)
@@ -1037,7 +1041,7 @@ export function Toolbar(): React.ReactElement {
     <div className={`toolbar${compact ? ' compact' : ''}`} ref={bar}>
       <AISettingsModal open={aiSettingsOpen} onClose={handleCloseAISettings} />
       <AboutDialog open={aboutOpen} onClose={handleCloseAbout} />
-      <HubImportModal open={hubOpen} onClose={handleCloseHub} preselectedIds={hubPreselectedIds} bindTo={hubBindTo} />
+      <HubImportModal open={hubOpen} onClose={handleCloseHub} preselectedIds={hubPreselectedIds} bindTo={hubBindTo} linkProfile={hubProfile} />
       <RadicalForgeModal open={runPanel === 'forge'} resume={forgeAside} onClose={handleCloseForge} onFinish={handleFinishForge} />
       <AgentForgeModal open={runPanel === 'agent-forge'} onClose={closeAgentForge} />
       <AgentAssayModal open={runPanel === 'agent-assay'} onClose={closeAgentAssay} />

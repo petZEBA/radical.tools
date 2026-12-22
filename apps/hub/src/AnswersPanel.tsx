@@ -20,7 +20,8 @@ interface AnswersPanelProps {
   lastChange: { added: number; removed: number } | null
   onAnswer: (key: string, value: string) => void
   onDefaults: () => void
-  onAll: () => void
+  /** Shows every variant at once; none on the page, which reads one decision. */
+  onAll?: () => void
 }
 
 function deltaText({ added, removed }: { added: number; removed: number }): string {
@@ -112,7 +113,7 @@ export function AnswersPanel({ concept, answers, shown, lastChange, onAnswer, on
         {lastChange && (lastChange.added || lastChange.removed) ? <span className="hub-answers-last">Last answer: {deltaText(lastChange)}</span> : null}
         <div className="hub-answers-actions">
           <button type="button" className="hub-link" onClick={onDefaults}>Defaults</button>
-          {varies && <button type="button" className={`hub-link${answers ? '' : ' active'}`} onClick={onAll}>All</button>}
+          {varies && onAll && <button type="button" className={`hub-link${answers ? '' : ' active'}`} onClick={onAll}>All</button>}
         </div>
       </div>
     </aside>

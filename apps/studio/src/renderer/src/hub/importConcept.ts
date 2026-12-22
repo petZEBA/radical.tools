@@ -1,17 +1,20 @@
 // ─── Hub concern pack → live diagram insertion ──────────────────────────────
 // Inserts the part of a concern pack its answers pick into the current
 // document, bound to the elements chosen, as one undo step: the import of
-// the concern wizard (components/ConcernWizard.tsx) and of Radical Forge's
+// the concern wizard (components/ConcernWizard.tsx), of the list of several
+// packs (components/HubPackList.tsx) and of Radical Forge's
 // Requirements stage. What to insert comes from @radical/common/concerns,
 // which the MCP server uses too.
 
 import type { ConceptInsert } from '@radical/common/hubImport'
-import { buildConcernInsert } from '@radical/common/concerns'
+import { bindProblem, bindSuggestions, buildConcernInsert, isConcernPack, type BindSuggestion } from '@radical/common/concerns'
+import { scopeAnswersFor, type ScopeAnswers } from '@radical/common/concernScope'
+import type { Metamodel } from '@radical/common/metamodel'
 import { freeSpotNear } from '@radical/layout/geometry'
 import { computeViewNodeSet } from '@radical/layout/viewInput'
 import { useDiagramStore } from '@radical/ui/store/diagramStore'
 import type { HubConcept } from '@radical/ui/store/hubStore'
-import { addToViewList, type DiagramView } from '@radical/common/c4'
+import { addToViewList, type C4Node, type C4Relation, type DiagramView } from '@radical/common/c4'
 
 export interface ImportHubConceptResult {
   nodeIds: string[]
@@ -67,6 +70,42 @@ export function importConcernPackIntoDiagram(concept: HubConcept, answers: Recor
   useDiagramStore.getState()._placeOnAllElements()
   store._sync()
   return { nodeIds: Object.keys(insert.nodes), insert }
+}
+
+/** A pack to add, with the answers and the elements chosen for it. */
+export interface PackToAdd {
+  concept: HubConcept
+  answers: Record<string, string>
+  elements: string[]
+}
+
+/** Adds several packs at once, as one undo step: each in its own view alone,
+ *  since the dozens of elements they bring would bury the view open. */
+export function importConcernPacksIntoDiagram(packs: PackToAdd[]): ConceptInsert[] {
+  return useDiagramStore.getState()._asOneStep(() =>
+    packs.map((p) => importConcernPackIntoDiagram(p.concept, p.answers, p.elements, false).insert))
+}
+
+/** The answers a pack's questions open on: what the project profile
+ *  proposes, else each question's default. */
+export function openingAnswers(concept: HubConcept, profile: ScopeAnswers | undefined): Record<string, string> {
+  return {
+    ...Object.fromEntries((concept.templateParams ?? []).map((p) => [p.key, p.defaultValue ?? ''])),
+    ...(profile ? scopeAnswersFor(concept.concern?.scopeAnswers, concept.concern?.scope?.questions, profile) : {}),
+  }
+}
+
+/** Where a pack can be bound: best first (bindSuggestions), then every other
+ *  element that can carry it, the selected one first. */
+export function placesFor(concept: HubConcept, nodes: Record<string, C4Node>, relations: Record<string, C4Relation>, metamodel: Metamodel | undefined, selectedNodeId: string | null): { suggestions: BindSuggestion[]; others: string[] } {
+  if (!isConcernPack(concept)) return { suggestions: [], others: [] }
+  const suggestions = bindSuggestions(concept, nodes, relations, metamodel)
+  const offered = new Set(suggestions.map((c) => c.id))
+  const others = Object.values(nodes)
+    .filter((n) => !offered.has(n.id) && !bindProblem(n, metamodel))
+    .sort((a, b) => Number(b.id === selectedNodeId) - Number(a.id === selectedNodeId) || a.label.localeCompare(b.label))
+    .map((n) => n.id)
+  return { suggestions, others }
 }
 
 /** The pack's views, for a pack imported in a milestone: views are the live

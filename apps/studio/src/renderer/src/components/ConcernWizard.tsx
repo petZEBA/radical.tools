@@ -14,8 +14,10 @@ import { createPortal } from 'react-dom'
 import type { C4Node } from '@radical/common/c4'
 import { NODE_COLORS, NODE_FG, TYPE_ICON_PATHS, TYPE_LABELS } from '@radical/common/c4'
 import { answerTexts, CONCERN_GROUPS, decisionStatus, MEASURED_BY, pickVariant, suggestedCover, type BindSuggestion } from '@radical/common/concerns'
+import type { ScopeAnswers } from '@radical/common/concernScope'
 import { resolveParamValues, templateKeysUsed } from '@radical/common/hubImport'
 import type { HubConcept, TemplateParam } from '@radical/common/hubFormat'
+import { openingAnswers } from '../hub/importConcept'
 
 interface Props {
   concept: HubConcept
@@ -26,8 +28,11 @@ interface Props {
   nodes: Record<string, C4Node>
   onImport: (answers: Record<string, string>, elementIds: string[]) => void
   onCancel: () => void
-  /** Its place among several packs answered one after another ("2 of 3"). */
-  position?: string
+  /** The project profile, whose proposed answers the questions open on. */
+  profile?: ScopeAnswers
+  /** One of several packs being picked (HubPackList): the wizard opens on
+   *  what is chosen for it, and hands the choice back rather than adding. */
+  chosen?: { answers: Record<string, string>; elements: string[] }
   /** Why the model cannot take the pack (metamodelProblem), or null: then
    *  it is not added, as the MCP server refuses it. */
   problem?: string | null
@@ -42,12 +47,11 @@ type Step =
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 
-export function ConcernWizard({ concept, suggestions, others, nodes, onImport, onCancel, position, problem }: Props): React.ReactElement {
+export function ConcernWizard({ concept, suggestions, others, nodes, onImport, onCancel, profile, chosen, problem }: Props): React.ReactElement {
   const params = concept.templateParams ?? []
-  const [answers, setAnswers] = useState<Record<string, string>>(() =>
-    Object.fromEntries(params.map((p) => [p.key, p.defaultValue ?? ''])))
+  const [answers, setAnswers] = useState<Record<string, string>>(() => chosen?.answers ?? openingAnswers(concept, profile))
   const cover = useMemo(() => suggestedCover(suggestions), [suggestions])
-  const [bound, setBound] = useState<string[]>(() => cover.length ? cover : others.slice(0, 1))
+  const [bound, setBound] = useState<string[]>(() => chosen?.elements ?? (cover.length ? cover : others.slice(0, 1)))
   const toggle = (id: string): void => setBound((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]))
   const [search, setSearch] = useState('')
   const [stepIndex, setStepIndex] = useState(0)
@@ -87,6 +91,8 @@ export function ConcernWizard({ concept, suggestions, others, nodes, onImport, o
   // check's concern-unbound reports it until it is bound.
   const add = (): void => { if (!problem) onImport(answers, bound) }
   const next = (): void => (isLast ? add() : goTo(index + 1))
+
+  const addLabel = chosen ? 'Use these answers' : 'Add to model'
 
   const addRef = useRef(add)
   addRef.current = add
@@ -140,7 +146,6 @@ export function ConcernWizard({ concept, suggestions, others, nodes, onImport, o
             <div className="nw-type-text">
               <div className="nw-type-label">{concept.concern ? `${CONCERN_GROUPS.find((g) => g.id === concept.concern!.group)?.label ?? 'Concern'} · concern pack` : 'Concern pack'}</div>
               <div className="nw-title" title={concept.name}>{concept.name}</div>
-              {position && <div className="cw-position" data-testid="concern-position">Pack {position}</div>}
             </div>
           </div>
 
@@ -164,7 +169,7 @@ export function ConcernWizard({ concept, suggestions, others, nodes, onImport, o
           </ol>
 
           <div className="nw-keys" aria-hidden="true">
-            <span><kbd>{isMac() ? '⌘' : 'Ctrl'}</kbd><kbd>↵</kbd> add</span>
+            <span><kbd>{isMac() ? '⌘' : 'Ctrl'}</kbd><kbd>↵</kbd> {chosen ? 'use' : 'add'}</span>
             <span><kbd>Esc</kbd> cancel</span>
           </div>
         </aside>
@@ -289,9 +294,9 @@ export function ConcernWizard({ concept, suggestions, others, nodes, onImport, o
                 : decisionStatus(params, values) === 'proposed' && <span className="nw-missing">Not answered yet: it comes in as proposed</span>}
             <span className="nw-spacer" />
             {index > 0 && <button type="button" className="nw-btn ghost" onClick={() => goTo(index - 1)}>Back</button>}
-            {!isLast && <button type="button" className="nw-btn secondary" onClick={add} disabled={!!problem}>Add to model</button>}
+            {!isLast && <button type="button" className="nw-btn secondary" onClick={add} disabled={!!problem}>{addLabel}</button>}
             {isLast ? (
-              <button type="button" className="nw-btn primary" onClick={add} disabled={!!problem}>Add to model</button>
+              <button type="button" className="nw-btn primary" onClick={add} disabled={!!problem}>{addLabel}</button>
             ) : (
               <button type="button" className="nw-btn primary" onClick={next}>
                 Next

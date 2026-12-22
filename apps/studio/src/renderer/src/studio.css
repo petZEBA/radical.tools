@@ -4661,7 +4661,6 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
   border: 1.5px dashed var(--border-color);
   border-radius: var(--radius-md);
 }
-.cw-position { margin-top: 2px; font-size: 11.5px; color: var(--text-muted); }
 
 /* Radical Forge: concern pack answers the model took from the description,
    for the user to accept or change before the packs come in. */
@@ -4874,11 +4873,12 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
 .hi-answer input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .hi-answer span { display: block; padding: 4px 11px; font-size: 12px; color: var(--text-secondary); background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 999px; }
 .hi-answer:hover span { border-color: var(--border-color-strong); color: var(--text-primary); }
-.hi-answer input:checked + span { color: var(--accent); background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.45); font-weight: 600; }
+.hi-answer input:checked + span { color: var(--text-primary); background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.45); font-weight: 600; }
 .hi-answer input:focus-visible + span { box-shadow: var(--nw-ring); }
 @media (max-width: 760px) { .hi-question { flex-direction: column; gap: 6px; } .hi-question legend { float: none; width: auto; } }
 .hi-section + .hi-section { margin-top: 22px; }
-.hi-section-head { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+.hi-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.hi-section-head h3 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
 .hi-section-head span { margin-left: 4px; font-weight: 500; color: var(--text-muted); }
 .hi-pack.off { background: transparent; }
 .hi-pack.off .hi-pack-name { color: var(--text-secondary); }
@@ -4894,8 +4894,6 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
   transition: border-color 0.12s, background-color 0.12s;
 }
 .hi-pack:hover { border-color: var(--border-color-strong); background: var(--hover-bg-faint); }
-.hi-pack.done { background: var(--hover-bg-faint); }
-.hi-pack.done .hi-pack-text { opacity: 0.6; }
 .hi-pack-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .hi-pack-name { margin: 0; font-size: 14px; font-weight: 600; }
 .hi-pack-desc {
@@ -4925,8 +4923,20 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-size: 10.5px;
+  color: var(--text-secondary);
 }
-[data-theme="dark"] .hi-pack-group { filter: brightness(1.6); }
+/* Several packs on one list (HubPackList.tsx). */
+.hi-pick .nw-check { margin-top: 4px; }
+.hi-pick .hi-pack-name { display: inline-block; line-height: 24px; cursor: pointer; }
+.hi-pick-decision { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+.hi-pick-decision ul { margin: 4px 0; padding-left: 18px; }
+.hi-pick-note { margin: 0 0 14px; padding: 10px 14px; font-size: 12.5px; color: var(--text-secondary); background: var(--accent-soft); border-radius: var(--radius-md); }
+@media (max-width: 760px) {
+  .hi-pick { flex-wrap: wrap; gap: 8px 12px; }
+  .hi-pick .hi-pack-text { flex-basis: calc(100% - 40px); }
+  .hi-pick .hi-add { margin-left: 28px; }
+}
+.hi-pick-made { color: var(--text-secondary); font-weight: 500; }
 .hi-warn { color: var(--warning); font-weight: 500; }
 .nw-btn.hi-add {
   flex-shrink: 0;
@@ -4936,17 +4946,6 @@ body.forge-docked .discussion-panel { right: calc(var(--forge-dock-w, 480px) + 1
   border-color: rgba(var(--accent-rgb), 0.45);
 }
 .nw-btn.hi-add:hover:not(:disabled) { color: #fff; background: var(--nw-primary); border-color: var(--nw-primary); }
-.hi-added {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--success, #059669);
-}
 
 /* The model open, at the top of the Models menu (the toolbar named it before). */
 .app-menu-model { display: flex; align-items: center; gap: 8px; padding: 2px 10px 0; min-width: 0; }

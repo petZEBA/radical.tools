@@ -10,6 +10,8 @@ const spec: PackSpec = {
   why: 'it keeps data people would miss, so how that data is brought back has to be decided.',
   on: [
     { SIZE: ['small', 'team', 'teams'] },
+    { DATA: ['personal', 'sensitive'] },
+    { DOWNTIME: ['hours', 'hour'] },
   ],
   practice: 'After a loss we have the data back within {{RESTORE}} hours, and lose at most the last {{LOSS}} hours of it.',
   words: ['backups', 'restore', 'disaster recovery', 'RPO', 'RTO', 'data loss'],

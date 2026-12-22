@@ -1380,7 +1380,7 @@ describe('get_issues', () => {
     expect(set.ok, set.text).toBe(true)
     expect(set.text).toContain('Saved the project profile in check.json.')
     expect(set.text).toContain('Project profile: SIZE = team (one team), USERS = staff (people in the organisation)')
-    expect(set.text).toContain('- Accessibility: Users: customers or anyone')
+    expect(set.text).toContain('- Accessibility: customers use it')
     expect(JSON.parse(await readFile(join(folder, 'check.json'), 'utf8'))).toEqual({
       rules: { 'concern-unaddressed': 'error' }, profile: { SIZE: 'team', USERS: 'staff', DATA: 'none', API: 'no', DOWNTIME: 'day' },
     })

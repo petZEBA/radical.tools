@@ -58,6 +58,10 @@ test('browse a category and search', async ({ page, studio }) => {
   await studio.advance(500)
   await expect(page.getByText('Backup and recovery', { exact: true })).toBeVisible()
   await expect(page.getByText('Personal data', { exact: true })).toHaveCount(0)
+  // Each group counts what the search finds in it.
+  const chips = page.locator('.hub-filters')
+  await expect(chips.getByRole('button', { name: /^Data 1$/ })).toBeVisible()
+  await expect(chips.getByRole('button', { name: /^API & Interface 0$/ })).toBeVisible()
   // A word its texts do not use.
   await page.getByPlaceholder('Search packs…').fill('GDPR')
   await studio.advance(500)
@@ -68,16 +72,17 @@ test('open a concept from the catalogue', async ({ page, studio }) => {
   await page.goto('/#/browse')
   await studio.until(page.getByText(CONCEPT_NAME, { exact: true }))
   await page.getByText(CONCEPT_NAME, { exact: true }).click()
-  // A concern pack opens on its wiki page.
-  await expect(page).toHaveURL(new RegExp(`#/c/${CONCEPT}`))
-  await expect(page.getByText('Closed by default').first()).toBeVisible()
+  // A concern pack opens as one page, no diagram in the way.
+  await expect(page).toHaveURL(new RegExp(`#/c/${CONCEPT}/v/read`))
+  await expect(page.locator('.hub-page').getByRole('heading', { name: 'Closed by default' })).toBeVisible()
+  await expect(studio.nodes).toHaveCount(0)
 })
 
-for (const view of ['canvas', 'wiki', 'table'] as const) {
+for (const view of ['read', 'canvas', 'wiki', 'table'] as const) {
   test(`concept ${view} view`, async ({ page, studio }) => {
     const concept = await (await page.request.get(`hub/concern/${CONCEPT}.radical`)).json()
     await page.goto(`/#/c/${CONCEPT}/v/${view}`)
-    await studio.until(page.getByText(concept.hub.name, { exact: true }))
+    await studio.until(page.getByText(concept.hub.name, { exact: true }).first())
     // A concern pack opens on its default answers: as many elements as the
     // Answers panel counts.
     const count = page.locator('.hub-answers-count')
@@ -194,11 +199,11 @@ test.describe('on a phone', () => {
 
   test('an open pack fits the screen in every view and can be closed (Pack opened on a phone)', async ({ page, studio }) => {
     const dialog = page.getByRole('dialog', { name: 'Usability' })
-    for (const view of ['canvas', 'table', 'wiki'] as const) {
+    for (const view of ['read', 'canvas', 'table', 'wiki'] as const) {
       await page.goto('/#/browse')
       await page.goto(`/#/c/concern-usability/v/${view}`)
       await studio.until(dialog.getByRole('button', { name: 'Close' }))
-      for (const name of ['Canvas', 'Wiki', 'Table', 'Close', 'Add to Studio']) {
+      for (const name of ['Read', 'Canvas', 'Wiki', 'Table', 'Close', 'Add to Studio']) {
         const box = (await dialog.getByRole('button', { name, exact: true }).boundingBox())!
         expect(box.x, `${view}: ${name}`).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width, `${view}: ${name}`).toBeLessThanOrEqual(390)
@@ -212,6 +217,159 @@ test.describe('on a phone', () => {
     await expect(dialog).toHaveCount(0)
     await expect(page.getByPlaceholder('Search packs…')).toBeVisible()
   })
+})
+
+test('the page of a pack reads with the answers: the decision, each rule, its condition and who checks it (Pack read on its page)', async ({ page, studio }) => {
+  await page.goto('/#/c/concern-backup-recovery')
+  const text = page.getByRole('region', { name: 'Backup and recovery, the page' })
+  await studio.until(text)
+  await expect(text).toContainText('lose at most the last 24 hours of it')
+  await expect(text.locator('code')).toHaveText(['backup.age <= 24 h', 'backup.deletable-copies == 0'])
+  const field = page.getByRole('spinbutton', { name: 'How many hours of data may be lost?' })
+  await field.fill('6')
+  await field.press('Enter')
+  await expect(text).toContainText('lose at most the last 6 hours of it')
+  await expect(text.locator('code').first()).toHaveText('backup.age <= 6 h')
+  await expect(text.locator('.hub-page-rule', { hasText: 'It has been restored' })).toContainText('a person has confirmed it in the last 90 days')
+  await expect(studio.nodes).toHaveCount(0)
+})
+
+test('the page of a pack shows one set of answers, never every variant at once (Every variant kept off the page)', async ({ page, studio }) => {
+  await page.goto('/#/c/concern-ci-cd/v/canvas')
+  const answers = page.getByRole('complementary', { name: 'Answers' })
+  await studio.until(answers.getByRole('button', { name: 'All', exact: true }))
+  await answers.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(answers).toContainText('every variant')
+  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(answers.getByRole('button', { name: 'All', exact: true })).toHaveCount(0)
+  await expect(answers).not.toContainText('every variant')
+  const text = page.getByRole('region', { name: 'CI/CD, the page' })
+  const picked = await answers.locator('.hub-answers-opt.picked .hub-answers-label').first().innerText()
+  await expect(text.locator('.hub-page-decision')).toContainText(picked)
+})
+
+test('a pack opened from the first page closes back to it, where the reader was (Pack closed where it was opened)', async ({ page, studio }) => {
+  await page.setViewportSize({ width: 1200, height: 600 })
+  await page.goto('/')
+  const mine = page.getByRole('region', { name: 'Your project' })
+  await studio.until(mine.getByRole('button', { name: 'Secrets', exact: true }))
+  await mine.getByRole('radio', { name: 'several teams', exact: true }).check()
+  const pack = mine.getByRole('button', { name: 'Secrets', exact: true })
+  await pack.scrollIntoViewIfNeeded()
+  const at = await page.locator('.hub-landing').evaluate((el) => el.scrollTop)
+  expect(at).toBeGreaterThan(0)
+  const dialog = page.getByRole('dialog', { name: 'Secrets' })
+  await pack.click()
+  await studio.until(dialog.getByRole('region', { name: 'Secrets, the page' }))
+  await expect(dialog).toContainText('On for every project')
+  await expect(page).toHaveURL(/#\/c\/concern-secrets\/v\/read\/for\//)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(pack).toBeFocused()
+  expect(await page.locator('.hub-landing').evaluate((el) => el.scrollTop)).toBe(at)
+  await expect(mine.getByRole('radio', { name: 'several teams', exact: true })).toBeChecked()
+  await expect(page).toHaveURL(/\/#\/for\/SIZE%3Ateams/)
+  // Closed, it left no step behind: Back leaves the Hub, not into the pack again.
+  const steps = await page.evaluate(() => history.length)
+  await pack.click()
+  await studio.until(dialog.getByRole('region', { name: 'Secrets, the page' }))
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await page.evaluate(() => history.length)).toBe(steps)
+  // The browser's Back closes it as well.
+  await pack.click()
+  await studio.until(dialog.getByRole('region', { name: 'Secrets, the page' }))
+  await page.goBack()
+  await expect(dialog).toHaveCount(0)
+  await expect(mine).toBeVisible()
+})
+
+for (const [device, size] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
+  test(`the first page has its questions from the start and moves nothing when the catalogue arrives, on a ${device} (Hub first page holds still)`, async ({ page, studio }) => {
+    await page.setViewportSize(size)
+    await page.addInitScript(() => {
+      const w = window as unknown as { shifted: number }
+      w.shifted = 0
+      new PerformanceObserver((list) => { for (const e of list.getEntries()) w.shifted += (e as unknown as { value: number }).value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    let arrive = (): void => {}
+    const arrived = new Promise<void>((resolve) => { arrive = resolve })
+    await page.route('**/hub/index.json', async (route) => { await arrived; await route.fallback() })
+    await page.goto('/')
+    const mine = page.getByRole('region', { name: 'Your project' })
+    await studio.until(mine)
+    await expect(mine.locator('fieldset')).toHaveCount(5)
+    await expect(mine.getByRole('heading', { name: 'Loading the packs…' })).toBeVisible()
+    const tiles = page.locator('.hub-cats')
+    // On the page, however far it is scrolled.
+    const place = async (): Promise<number> => (await tiles.boundingBox())!.y + await page.locator('.hub-landing').evaluate((el) => el.scrollTop)
+    const before = await place()
+    arrive()
+    await studio.until(mine.getByRole('heading', { name: /packs are on/ }))
+    expect(await place()).toBeCloseTo(before, 0)
+    expect(await page.evaluate(() => (window as unknown as { shifted: number }).shifted)).toBeLessThan(0.02)
+    // Nor when an answer brings every pack there is.
+    for (const name of ['several teams', 'customers or anyone', 'sensitive data', 'within an hour']) await mine.getByRole('radio', { name: new RegExp(name) }).check()
+    expect(await place()).toBeCloseTo(before, 0)
+  })
+}
+
+test('five answers on the first page say which packs a project needs, and the list and its link keep to them (Packs of a project found on the Hub)', async ({ page, studio, context }) => {
+  const all = await catalogue(page)
+  await page.goto('/')
+  const mine = page.getByRole('region', { name: 'Your project' })
+  await studio.until(mine)
+  await expect(mine.locator('fieldset')).toHaveCount(5)
+  for (const name of ['one team', 'customers or anyone', 'ordinary personal data']) await mine.getByRole('radio', { name, exact: true }).check()
+  const names = await mine.locator('.hub-profile-packs li').allInnerTexts()
+  expect(names).toContain('Accessibility')
+  expect(names).toContain('Tests')
+  expect(names).not.toContain('Audit trail')
+  await expect(mine.getByRole('heading', { name: `${names.length} of ${all.length} packs are on` })).toBeVisible()
+  await expect(page).toHaveURL(/#\/for\/SIZE%3Ateam%2CUSERS%3Apublic%2CDATA%3Apersonal/)
+  await studio.settle()
+  await mine.scrollIntoViewIfNeeded()
+  await expect(mine).toHaveScreenshot('your-project.png')
+
+  // Added to Studio together, with the answers.
+  await context.route(/\?hub=/, (route) => route.fulfill({ contentType: 'text/html', body: 'Studio' }))
+  const opened = context.waitForEvent('page')
+  await mine.getByRole('button', { name: 'Add all to Studio' }).click()
+  const link = new URL((await opened).url())
+  expect(link.searchParams.get('hub')!.split(',')).toHaveLength(names.length)
+  expect(link.searchParams.get('profile')).toBe('SIZE:team,USERS:public,DATA:personal,API:no,DOWNTIME:day')
+
+  // The list: those that are on, then the others with what would switch them on.
+  const listIsMine = async (): Promise<void> => {
+    const off = page.locator('.hub-group', { hasText: 'Off for your project' })
+    await expect(off.locator('.hub-card')).toHaveCount(all.length - names.length)
+    await expect(page.locator('.hub-group').last().locator('.hub-group-head')).toContainText('Off for your project')
+    await expect(off.locator('.hub-card', { hasText: 'Audit trail' })).toContainText('On when it keeps sensitive data')
+    await expect(page.locator('.hub-card', { hasText: 'Accessibility' })).toContainText('On because customers use it')
+  }
+  await mine.getByRole('button', { name: 'See them in the catalogue' }).click()
+  await listIsMine()
+  await page.reload()
+  await listIsMine()
+  // A pack opens on what the answers propose: a team, so a second person approves.
+  await page.locator('.hub-card-name', { hasText: /^CI\/CD$/ }).click()
+  await expect(page.getByRole('radio', { name: /a second person has approved it/ })).toBeChecked()
+  await page.keyboard.press('Escape')
+  // Changed on the first page, or forgotten: one list of every pack.
+  await page.getByRole('button', { name: 'Change the answers' }).click()
+  await expect(mine.getByRole('radio', { name: 'one team', exact: true })).toBeChecked()
+  await mine.getByRole('button', { name: 'See them in the catalogue' }).click()
+  await page.getByRole('button', { name: 'Forget them' }).click()
+  await expect(page.locator('.hub-group', { hasText: 'Off for your project' })).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/browse$/)
+})
+
+test('the published catalogue offers no filter by status and no sort by connections, which its packs do not have, and a card repeats no numbers', async ({ page, studio }) => {
+  await page.goto('/#/browse')
+  await studio.until(page.locator('.hub-card').first())
+  await expect(page.locator('.hub-facet')).toHaveCount(0)
+  await expect(page.locator('.hub-sort option')).toHaveText(['Name', 'Category'])
+  await expect(page.locator('.hub-card .hub-badge')).toHaveCount(0)
 })
 
 test('a concept link followed inside the Hub opens that concept', async ({ page, studio }) => {

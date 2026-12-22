@@ -11,9 +11,9 @@ const spec: PackSpec = {
   applyTo: 'target',
   why: 'different people reach it, so who may see and change what has to be decided.',
   on: [
+    // Not for a public site that keeps nothing about people: nobody signs in.
     { USERS: ['staff'] },
-    // A public site that keeps nothing about people has nobody to sign in.
-    { USERS: ['public'], DATA: ['personal', 'sensitive'] },
+    { DATA: ['personal', 'sensitive'] },
     { API: ['yes'] },
   ],
   practice: 'The server decides at every operation what the caller may do, and refuses when no rule says yes. Everyone sees only {{OWN}}.',

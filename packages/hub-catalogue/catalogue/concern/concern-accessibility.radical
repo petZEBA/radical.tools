@@ -3,7 +3,7 @@
     "id": "concern-accessibility",
     "category": "concern",
     "name": "Accessibility",
-    "description": "Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. For what does not today: the old ones may only go down, and no new one is allowed.",
+    "description": "Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. What does not today may stay for now, but the limit is today's number, and it only goes down.",
     "tags": [],
     "keywords": [
       "a11y",
@@ -33,22 +33,27 @@
                 "value": "prototype",
                 "label": "a prototype",
                 "description": "A trial or a demo, thrown away or rewritten later.",
-                "others": "anything but a prototype"
+                "says": "it is a prototype"
               },
               {
                 "value": "small",
                 "label": "one or two people",
-                "description": "One or two people build it and know all of it."
+                "description": "One or two people build it and know all of it.",
+                "says": "one or two people build it",
+                "orMore": "it is more than a prototype"
               },
               {
                 "value": "team",
                 "label": "one team",
-                "description": "A team builds it, and people join and leave."
+                "description": "A team builds it, and people join and leave.",
+                "says": "a team builds it",
+                "orMore": "a team or more builds it"
               },
               {
                 "value": "teams",
                 "label": "several teams",
-                "description": "Several teams change it at the same time."
+                "description": "Several teams change it at the same time.",
+                "says": "several teams build it"
               }
             ]
           },
@@ -62,17 +67,20 @@
                 "value": "makers",
                 "label": "only the people who build it",
                 "description": "Nobody else signs in or depends on it.",
-                "others": "anyone but the people who build it"
+                "says": "only its makers use it"
               },
               {
                 "value": "staff",
                 "label": "people in the organisation",
-                "description": "Staff use it, from inside or signed in."
+                "description": "Staff use it, from inside or signed in.",
+                "says": "staff use it",
+                "orMore": "anyone but its makers uses it"
               },
               {
                 "value": "public",
                 "label": "customers or anyone",
-                "description": "People from outside the organisation use it."
+                "description": "People from outside the organisation use it.",
+                "says": "customers use it"
               }
             ]
           },
@@ -86,17 +94,20 @@
                 "value": "none",
                 "label": "nothing",
                 "description": "At most the names its own staff sign in with.",
-                "others": "any"
+                "says": "it keeps nothing about people"
               },
               {
                 "value": "personal",
                 "label": "ordinary personal data",
-                "description": "Names, addresses, phone numbers, orders."
+                "description": "Names, addresses, phone numbers, orders.",
+                "says": "it keeps personal data",
+                "orMore": "it keeps data about people"
               },
               {
                 "value": "sensitive",
                 "label": "sensitive data",
-                "description": "Health, money, children, or anything a leak of which does people real harm."
+                "description": "Health, money, children, or anything a leak of which does people real harm.",
+                "says": "it keeps sensitive data"
               }
             ]
           },
@@ -109,12 +120,14 @@
               {
                 "value": "no",
                 "label": "no",
-                "description": "Only its own pages and apps call it."
+                "description": "Only its own pages and apps call it.",
+                "says": "nobody outside calls its API"
               },
               {
                 "value": "yes",
                 "label": "yes",
-                "description": "Partners, customers or other teams build on it."
+                "description": "Partners, customers or other teams build on it.",
+                "says": "others call its API"
               }
             ]
           },
@@ -128,17 +141,20 @@
                 "value": "day",
                 "label": "within a day",
                 "description": "People wait or work around it.",
-                "others": "less than a day"
+                "says": "it may be down for a day"
               },
               {
                 "value": "hours",
                 "label": "within hours",
-                "description": "People cannot do their work or buy."
+                "description": "People cannot do their work or buy.",
+                "says": "it must be back within hours",
+                "orMore": "it must be back within hours"
               },
               {
                 "value": "hour",
                 "label": "within an hour",
-                "description": "Safety, a contract or a lot of money is at stake."
+                "description": "Safety, a contract or a lot of money is at stake.",
+                "says": "it must be back within an hour"
               }
             ]
           }
@@ -164,22 +180,11 @@
     ],
     "templateParams": [
       {
-        "key": "EXISTING",
-        "title": "What is there already",
-        "label": "What about the violations that are there already?",
-        "defaultValue": "freeze",
-        "options": [
-          {
-            "value": "fix",
-            "label": "none is allowed, old or new",
-            "description": "Few of them are left, or the project is new."
-          },
-          {
-            "value": "freeze",
-            "label": "the old ones may only go down, and no new one is allowed",
-            "description": "There is existing code; the count today is the limit, and it falls with time."
-          }
-        ]
+        "key": "VIOLATIONS",
+        "title": "Violations",
+        "label": "How many serious violations does a check find today? 0 in a new project",
+        "defaultValue": "0",
+        "type": "number"
       }
     ]
   },
@@ -193,8 +198,8 @@
       "concern": "accessibility",
       "status": "accepted",
       "date": "",
-      "context": "One person in six lives with a disability. In the EU the law requires it of most services for consumers.",
-      "decision": "Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. For what does not today: {{EXISTING}}.",
+      "context": "One person in six lives with a disability. In the EU the law requires it of many services for consumers.",
+      "decision": "Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. What does not today may stay for now, but the limit is today's number, and it only goes down.",
       "consequences": "Every new component has to work without a mouse before it is done."
     },
     {
@@ -208,39 +213,15 @@
       "cadence": "triggered",
       "trigger": "pull-request",
       "invocation": "automated",
-      "metrics": "a11y.violations == 0",
-      "description": "Critical and serious violations on the main pages, open dialogs and error messages included: {{EXISTING}}.\n\nMeasured by: Run axe-core on each page and state in the browser tests, and count what it finds. Where old ones may stay, the count of the main branch is the limit.",
-      "hubWhen": {
-        "EXISTING": [
-          "fix"
-        ]
-      }
-    },
-    {
-      "id": "automated-freeze",
-      "type": "fitness-fn",
-      "label": "No new serious violation",
-      "x": 300,
-      "y": 130,
-      "characteristic": "interaction-capability",
-      "scope": "holistic",
-      "cadence": "triggered",
-      "trigger": "pull-request",
-      "invocation": "automated",
-      "metrics": "a11y.violations <= baseline",
-      "description": "Critical and serious violations on the main pages, open dialogs and error messages included: {{EXISTING}}.\n\nMeasured by: Run axe-core on each page and state in the browser tests, and count what it finds. Where old ones may stay, the count of the main branch is the limit.",
-      "hubWhen": {
-        "EXISTING": [
-          "freeze"
-        ]
-      }
+      "metrics": "a11y.violations <= {{VIOLATIONS}}",
+      "description": "The main pages have at most {{VIOLATIONS}} critical and serious violations, open dialogs and error messages included. The limit is lowered as they are repaired.\n\nMeasured by: Run axe-core on each page and state in the browser tests, and count what it finds."
     },
     {
       "id": "keyboard",
       "type": "fitness-fn",
       "label": "The keyboard is enough",
       "x": 300,
-      "y": 260,
+      "y": 130,
       "characteristic": "interaction-capability",
       "scope": "holistic",
       "cadence": "triggered",
@@ -253,7 +234,7 @@
       "type": "fitness-fn",
       "label": "A person has tried it",
       "x": 300,
-      "y": 390,
+      "y": 260,
       "characteristic": "interaction-capability",
       "scope": "holistic",
       "cadence": "temporal",
@@ -268,12 +249,6 @@
     {
       "id": "automated--implements--adr",
       "sourceId": "automated",
-      "targetId": "adr",
-      "relationType": "implements"
-    },
-    {
-      "id": "automated-freeze--implements--adr",
-      "sourceId": "automated-freeze",
       "targetId": "adr",
       "relationType": "implements"
     },

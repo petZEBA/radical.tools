@@ -12,33 +12,20 @@ const spec: PackSpec = {
   on: [
     { USERS: ['public'] },
   ],
-  practice: 'Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. For what does not today: {{EXISTING}}.',
+  practice: 'Everyone can use our pages, with a keyboard or a screen reader too: they meet WCAG 2.2 AA. What does not today may stay for now, but the limit is today\'s number, and it only goes down.',
   words: ['a11y', 'WCAG', 'screen reader', 'keyboard', 'contrast', 'European Accessibility Act'],
-  because: 'One person in six lives with a disability. In the EU the law requires it of most services for consumers.',
+  because: 'One person in six lives with a disability. In the EU the law requires it of many services for consumers.',
   costs: 'Every new component has to work without a mouse before it is done.',
   questions: [
-    {
-      key: 'EXISTING',
-      title: 'What is there already',
-      label: 'What about the violations that are there already?',
-      default: 'freeze',
-      options: [
-        { value: 'fix', label: 'none is allowed, old or new', description: 'Few of them are left, or the project is new.' },
-        {
-          value: 'freeze',
-          label: 'the old ones may only go down, and no new one is allowed',
-          description: 'There is existing code; the count today is the limit, and it falls with time.',
-        },
-      ],
-    },
+    { key: 'VIOLATIONS', title: 'Violations', label: 'How many serious violations does a check find today? 0 in a new project', default: '0', number: true },
   ],
   rules: [
     {
       id: 'automated',
       label: 'No new serious violation',
-      rule: 'Critical and serious violations on the main pages, open dialogs and error messages included: {{EXISTING}}.',
-      measured: 'Run axe-core on each page and state in the browser tests, and count what it finds. Where old ones may stay, the count of the main branch is the limit.',
-      metrics: { key: 'EXISTING', by: { fix: 'a11y.violations == 0', freeze: 'a11y.violations <= baseline' } },
+      rule: 'The main pages have at most {{VIOLATIONS}} critical and serious violations, open dialogs and error messages included. The limit is lowered as they are repaired.',
+      measured: 'Run axe-core on each page and state in the browser tests, and count what it finds.',
+      metrics: 'a11y.violations <= {{VIOLATIONS}}',
       characteristic: 'interaction-capability',
       holistic: true,
     },

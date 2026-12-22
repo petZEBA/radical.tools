@@ -7,9 +7,11 @@ const spec: PackSpec = {
   concern: 'encryption',
   trigger: 'LIST RELATIONS WHERE target.external != true AND (target.type = "database" OR ((source.type = "person" OR source.external = true) AND (target.type = "system" OR target.type = "container" OR target.type = "webapp" OR target.type = "component")))',
   applyTo: 'target',
-  why: 'data about people passes through it or rests in it, so how it is protected has to be decided.',
+  why: 'data passes through it or rests in it, so how it is protected has to be decided.',
   on: [
+    { USERS: ['staff', 'public'] },
     { DATA: ['personal', 'sensitive'] },
+    { API: ['yes'] },
   ],
   practice: 'Data is encrypted on its way and where it rests, backups included, with {{KEYS}}.',
   words: ['TLS', 'HTTPS', 'certificates', 'keys', 'KMS', 'at rest', 'in transit'],
@@ -38,7 +40,7 @@ const spec: PackSpec = {
     {
       id: 'on-the-way',
       label: 'Encrypted on its way',
-      rule: '0 addresses answer without TLS or with a version below 1.2, inside the network too.',
+      rule: '0 addresses that another machine can reach, inside the network too, answer without TLS or with a version below 1.2. A redirect to HTTPS is no answer.',
       measured: 'Scan every address the system answers on, for example with testssl.sh, after each deployment.',
       metrics: 'encryption.weak-addresses == 0',
       characteristic: 'security',

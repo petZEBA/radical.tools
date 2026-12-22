@@ -10,9 +10,9 @@ const spec: PackSpec = {
   applyTo: 'target',
   why: 'people or other systems reach it, so how they prove who they are has to be decided.',
   on: [
+    // Not for a public site that keeps nothing about people: nobody signs in.
     { USERS: ['staff'] },
-    // A public site that keeps nothing about people has nobody to sign in.
-    { USERS: ['public'], DATA: ['personal', 'sensitive'] },
+    { DATA: ['personal', 'sensitive'] },
     { API: ['yes'] },
   ],
   practice: 'Everyone who calls the system, person or program, proves who they are first. People sign in with {{SIGN_IN}}. What is open without it is on a short, explicit list.',
@@ -49,7 +49,7 @@ const spec: PackSpec = {
     {
       id: 'closed',
       label: 'Closed by default',
-      rule: 'A call without a valid credential gets a 401, unless the operation is on the public list.',
+      rule: 'A call without a valid credential gets a 401 or the sign-in page, and nothing else, unless the operation is on the public list.',
       measured: 'A test calls every operation the system has, not a sample, with no credential, an expired one and a revoked one.',
       tested: true,
       characteristic: 'security',
@@ -57,8 +57,8 @@ const spec: PackSpec = {
     {
       id: 'sessions',
       label: 'Sessions end',
-      rule: 'A session ends after 30 minutes without use, and within 60 seconds of signing out or being revoked.',
-      measured: 'A test signs in, lets the time pass or signs out, and calls again on every instance.',
+      rule: 'A session ends within 60 seconds of signing out or being revoked, and 30 days after the sign-in at the latest.',
+      measured: 'A test signs in, signs out or moves the clock past the 30 days, and calls again on every instance.',
       tested: true,
       characteristic: 'security',
     },

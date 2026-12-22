@@ -126,8 +126,9 @@ test('a link that names a repository opens its model', async ({ page, studio }) 
   await expect(page.locator('.app-menu-model-open .app-menu-model-name')).toHaveText('Shop')
   await page.keyboard.press('Escape')
   // A link to its Inspector opens the Inspector, though no test results are beside the model.
-  await page.goto('/#/d/gh%3Aacme%2Fshop/m/viewer/v/all/i/overview')
-  await page.reload()
+  // Loaded anew by its query: a reload of the open page may come after Studio
+  // has written its own address over the link.
+  await page.goto('/?anew#/d/gh%3Aacme%2Fshop/m/viewer/v/all/i/overview')
   await studio.ready()
   await expect(report(page)).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.insp-topbar .insp-verdict')).toHaveText('✖ 1 to fix')

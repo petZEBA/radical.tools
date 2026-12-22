@@ -36,8 +36,8 @@ const spec: PackSpec = {
     {
       id: 'unchangeable',
       label: 'Nobody can change it',
-      rule: 'The application\'s account and its administrators can add a record, but not change or delete one.',
-      measured: 'A test tries to change and to delete a record with each of those accounts, and expects a refusal.',
+      rule: 'The application\'s account and its administrators can add a record, but not change one, nor delete one younger than {{MONTHS}} months.',
+      measured: 'A test tries to change and to delete a record with each of those accounts, and expects a refusal. It also reads that nothing removes records earlier.',
       tested: true,
       characteristic: 'security',
     },

@@ -392,7 +392,7 @@ both full runs: the poll now asks again when a box is missing instead of failing
 
 The packs had grown until nobody read them, each limit of their standard being a lower one. Now a pack is one decision and at
 most three rules, and a project profile switches packs on (ADR *The Hub holds best practices, switched on by a project
-profile*). The first check of a small product is shorter for it: our own model has 7 open concerns with a profile.
+profile*). The first check of a small product is shorter for it: our own model has 9 open concerns with a profile.
 
 Tried on a clone of usememos/memos: a script of ten lines measures *Module boundaries*, and an import past the store's API
 turned `radical check` red. The import did not say where a script is registered nor what it writes; now it does. Still open:
@@ -403,6 +403,12 @@ turned `radical check` red. The import did not say where a script is registered 
   dialog, runs Forge or has an agent call `set_project_profile`.
 - **Renaming a test means finding its bindings by hand.** `set_verification` replaces one test by another for one element; a
   title several elements are bound to takes a call for each.
+- **A renamed test is reported as bound to nothing.** `radical check --report` keeps the results fetched from CI beside the
+  local ones, so a test this branch renamed is there under its old name too, and `test-unbound` counts it. Results of a
+  test file the local reports have should replace the fetched ones of the same file, whatever the checkout's folder.
+- **`<= baseline` without a baseline is not judged.** Two packs asked for no more old violations than there are, as
+  `<= baseline`. `radical check` knows a baseline only from earlier runs handed to it, so 999 violations passed with a
+  warning. The packs now ask for today's number; the check could say what to hand it, or read the main branch's last run.
 
 ### Dogfooding (2026-12-20): a harness for a Go repository
 

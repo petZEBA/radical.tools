@@ -6,7 +6,7 @@ const spec: PackSpec = {
   name: 'CI/CD',
   group: 'delivery',
   concern: 'ci-cd',
-  formerly: ['ci-cd-pipeline', 'code-review-branching', 'test-strategy'],
+  formerly: ['ci-cd-pipeline', 'code-review-branching'],
   trigger: OWN_PARTS,
   why: 'people change this code, so what a change must pass before it lands has to be decided.',
   on: [
@@ -54,10 +54,11 @@ const spec: PackSpec = {
       id: 'gate',
       label: 'Merge only through the gate',
       rule: 'The main branch takes no direct push. A pull request is merged only when all of these have run and are green: build, tests, linter, static code analysis, dependency check, secret scan and radical check.',
-      measured: 'Count the required checks of the main branch on the host: at least 1. The count does not say what a check runs, so a person confirms once, and after each change of the pipeline, that all seven run and that none of them can fail without blocking the merge.',
+      measured: 'Count the required checks of the main branch on the host: at least 1. The count does not say what a check runs, so every 90 days a person looks that all seven run and that none of them can fail without stopping the merge, and records it.',
       characteristic: 'maintainability',
       trigger: 'nightly',
       sensor: { name: 'github-actions', metrics: 'ci.required-checks >= 1', when: { HOST: ['github'] } },
+      confirmed: '90d',
     },
     {
       id: 'approval',

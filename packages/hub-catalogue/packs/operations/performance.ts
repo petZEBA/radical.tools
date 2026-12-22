@@ -55,12 +55,12 @@ const spec: PackSpec = {
     },
     {
       id: 'not-slower',
-      label: 'No change slows the pages',
+      label: 'Fast before the merge',
       when: { PAGES: ['yes'] },
-      rule: 'A pull request makes the main content show at most 10% later than on the main branch, and keeps the shift under 0.1.',
-      measured: 'Run Lighthouse as a phone, three times on each main page, and give radical check the figures of the main branch as the baseline.',
+      rule: 'In the lab, on a phone, the main content of every main page shows within 2.5 s, and the page shifts by at most 0.1.',
+      measured: 'Run Lighthouse as a phone, three times on each main page, on every pull request.',
       characteristic: 'performance-efficiency',
-      sensor: { name: 'lighthouse', metrics: 'web.lab.lcp.max{device=mobile} <= baseline + 10%\nweb.lab.cls.max{device=mobile} <= 0.1' },
+      sensor: { name: 'lighthouse', metrics: 'web.lab.lcp.max{device=mobile} <= 2.5 s\nweb.lab.cls.max{device=mobile} <= 0.1' },
     },
   ],
   sources: [

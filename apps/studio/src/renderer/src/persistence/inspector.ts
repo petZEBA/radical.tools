@@ -23,7 +23,7 @@ import { loadBundledConcepts } from '@radical/ui/store/hubStore'
 import { concernPacks, type ConcernPack } from '@radical/common/concerns'
 import { samePlacesAside, sameViewsPlacesAside } from '@radical/common/model'
 import { documents, useDocumentsStore, type DocumentMeta } from '../store/documentStore'
-import type { ScopeAnswers } from '@radical/common/concernScope'
+import { fullScopeAnswers, profileProblem, type ScopeAnswers, type ScopeQuestion } from '@radical/common/concernScope'
 import { loadingDocumentId, onDocumentLoaded } from './autosave'
 import { useBranchStore } from './branchChanges'
 import { notChecked, type NotChecked } from '../components/inspector/notChecked'
@@ -217,6 +217,19 @@ export async function saveProjectProfile(profile: ScopeAnswers): Promise<void> {
   recheck()
 }
 
+/** Keeps the profile a Hub link brought, where the active model has none:
+ *  one it has was decided for that model. Says whether it did; answers the
+ *  profile's questions do not have are left out. */
+export async function adoptProfile(brought: ScopeAnswers, questions: ScopeQuestion[]): Promise<boolean> {
+  const id = documents.getActiveId()
+  const doc = useDocumentsStore.getState().docs.find((d) => d.id === id)
+  if (!id || !doc || profileProblem(questions, brought)) return false
+  const text = doc.source === 'md' ? (await documents.readCheckFiles(id))?.config : null
+  if (profileOf(text ? parseCheckConfig(text) : {}, [doc], id)) return false
+  await saveProjectProfile(fullScopeAnswers(questions, brought))
+  return true
+}
+
 /** Saves `config` as the active document's check.json and checks the model
  *  with it at once, without waiting for the next poll to read it back. What
  *  the Settings changed from those the draft was made from is written over
@@ -289,8 +302,9 @@ let packsLoading: Promise<void> | null = null
  *  bound to an element: the Inspector's answer to a concern-unaddressed
  *  finding. */
 export const OPEN_HUB_EVENT = 'radical:open-hub'
+export interface OpenHubDetail { ids: string[]; bindTo?: string; profile?: ScopeAnswers }
 export function openConcern(packId: string, elementId?: string): void {
-  window.dispatchEvent(new CustomEvent(OPEN_HUB_EVENT, { detail: { ids: [packId], bindTo: elementId } }))
+  window.dispatchEvent(new CustomEvent<OpenHubDetail>(OPEN_HUB_EVENT, { detail: { ids: [packId], bindTo: elementId } }))
 }
 
 /** The document whose test results and check.json have been read: the

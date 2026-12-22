@@ -230,7 +230,7 @@ test('a pack says on its card for which project profiles it is on (Packs browsed
     hub: { ...d.hub, concern: { ...d.hub.concern!, scope: {
       group: 'project',
       questions: [{ key: 'SIZE', title: 'Size', label: 'How large is the project?', default: 'small', options: [
-        { value: 'prototype', label: 'a prototype', description: 'p' }, { value: 'small', label: 'one or two people', description: 's' }, { value: 'team', label: 'one team', description: 't' },
+        { value: 'prototype', label: 'a prototype', description: 'p' }, { value: 'small', label: 'one or two people', description: 's', orMore: 'it is more than a prototype' }, { value: 'team', label: 'one team', description: 't' },
       ] }],
       when: [{ SIZE: ['small', 'team'] }],
     } } },
@@ -238,5 +238,5 @@ test('a pack says on its card for which project profiles it is on (Packs browsed
   await page.route('**/hub/index.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(profiled.map((d) => summarize(d))) }))
   await page.goto('/#/browse')
   const card = page.locator('.hub-card', { has: page.locator('.hub-card-name', { hasText: /^Backups$/ }) })
-  await expect(card.locator('.hub-card-when')).toHaveText('On with Size: one or two people or one team')
+  await expect(card.locator('.hub-card-when')).toHaveText('On when it is more than a prototype')
 })

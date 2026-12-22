@@ -37,7 +37,7 @@ const spec: PackSpec = {
       id: 'repository',
       label: 'No secret in the repository',
       rule: 'There are 0 secrets in the files and in the history of the repository.',
-      measured: 'Scan every pull request, and the whole history once, with a secret scanner, for example gitleaks or TruffleHog.',
+      measured: 'Scan every pull request, and the whole history once, with a secret scanner, for example gitleaks or TruffleHog. Without a script, where it writes SARIF: radical sense sarif <file> --metric secrets.found=findings.',
       metrics: 'secrets.found == 0',
       characteristic: 'security',
     },

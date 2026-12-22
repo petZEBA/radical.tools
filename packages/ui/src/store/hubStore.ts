@@ -223,8 +223,10 @@ export const useHubStore = create<HubState>()((set, get) => ({
   allStatuses() {
     const counts = new Map<string, number>()
     for (const c of get().concepts) {
+      // A pack that is a form to fill in is proposed until somebody does: no
+      // status of a practice to pick by.
       const status = c.preview.status
-      if (status) counts.set(status, (counts.get(status) ?? 0) + 1)
+      if (status && !c.templateParams?.some((p) => p.blank && !p.optional)) counts.set(status, (counts.get(status) ?? 0) + 1)
     }
     return [...counts.entries()]
       .map(([status, count]) => ({ status, count }))

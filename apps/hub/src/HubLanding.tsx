@@ -8,6 +8,8 @@ import type { HubConceptSummary } from '@radical/common/hubFormat'
 import { HUB_GROUPS, categoryTheme, hubGroupOf } from '@radical/ui/viewer'
 import { CONCERN_GROUPS } from '@radical/common/concerns'
 import { SiteNav } from './SiteNav'
+import { HubProfile } from './HubProfile'
+import type { ScopeAnswers, ScopeQuestion } from '@radical/common/concernScope'
 
 
 const TypeIcon = ({ path, size = 16, color }: { path: string; size?: number; color?: string }) => (
@@ -19,6 +21,9 @@ const TypeIcon = ({ path, size = 16, color }: { path: string; size?: number; col
 export interface HubLandingProps {
   concepts: HubConceptSummary[]
   loading: boolean
+  error: string | null
+  /** The page's own element, for the preview opened over it. */
+  pageRef: React.Ref<HTMLDivElement>
   studioUrl: string
   theme: 'dark' | 'light'
   onToggleTheme: () => void
@@ -26,10 +31,19 @@ export interface HubLandingProps {
   onSearch: (query: string) => void
   /** A concern group (or a category) to list. */
   onCategory: (category: string) => void
+  /** The project profile's questions, the answers, and the packs they switch on. */
+  questions: ScopeQuestion[]
+  profile: ScopeAnswers | undefined
+  on: HubConceptSummary[]
+  onProfile: (profile: ScopeAnswers) => void
+  onListProfile: () => void
+  onAddProfile: () => void
+  onOpen: (id: string) => void
 }
 
 export function HubLanding({
-  concepts, loading, studioUrl, theme, onToggleTheme, onBrowse, onSearch, onCategory,
+  concepts, loading, error, pageRef, studioUrl, theme, onToggleTheme, onBrowse, onSearch, onCategory,
+  questions, profile, on, onProfile, onListProfile, onAddProfile, onOpen,
 }: HubLandingProps): React.ReactElement {
   const [query, setQuery] = useState('')
   const counts = useMemo(() => {
@@ -45,7 +59,7 @@ export function HubLanding({
   }
 
   return (
-    <div className="hub-landing">
+    <div className="hub-landing" ref={pageRef}>
       <SiteNav
         studioUrl={studioUrl}
         theme={theme}
@@ -66,10 +80,8 @@ export function HubLanding({
         </h1>
         <p className="hub-hero-sub">
           A pack is one practice, such as secrets, backups or tests before a merge: a decision and up to three
-          rules that check it. Five answers about the project say which packs it needs: a prototype gets a few,
-          a large system with sensitive data all of them. Add packs to your model in Radical Studio, or let
-          Radical Forge or an AI agent ask you while it models the system. <code>radical check</code> and the
-          Inspector list the practices your model has not decided yet.
+          rules that check it. Five answers about your project say which packs it needs. Add them to your model
+          in Radical Studio, and <code>radical check</code> says which rules hold.
         </p>
         <form className="hub-hero-search" onSubmit={submitSearch} role="search">
           <input
@@ -82,6 +94,18 @@ export function HubLanding({
           <button type="submit" className="hub-cta">Browse the catalogue</button>
         </form>
       </section>
+
+      <HubProfile
+        questions={questions}
+        profile={profile}
+        on={on}
+        total={concepts.length}
+        error={error}
+        onChange={onProfile}
+        onList={onListProfile}
+        onOpen={onOpen}
+        onAdd={onAddProfile}
+      />
 
       <section className="hub-cats">
         {HUB_GROUPS.map((cat) => {
@@ -107,7 +131,7 @@ export function HubLanding({
 
       <footer className="hub-landing-footer">
         <span>Radical Hub — part of <a href="https://radical.tools" target="_blank" rel="noopener">Radical.Tools</a>. MIT licensed.</span>
-        <span>Missing a concern? <a href="https://github.com/radicaltools/radical.tools" target="_blank" rel="noopener">Open a PR</a>.</span>
+        <span>Missing a practice? <a href="https://github.com/radicaltools/radical.tools" target="_blank" rel="noopener">Open a PR</a>.</span>
       </footer>
     </div>
   )

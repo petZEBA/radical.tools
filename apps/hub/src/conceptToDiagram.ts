@@ -4,8 +4,8 @@
 // hub-data.json) into a self-contained `DiagramData` the embedded viewer can
 // `loadDiagram()`. Ids are kept as-is (there is no model to collide with), the
 // governance metamodel is attached so ADR / requirement / fitness-fn nodes
-// render with their full property sets, and two synthetic views (wiki, table)
-// are provided so the viewer can switch presentation without any store
+// render with their full property sets, and synthetic views (wiki, table, and
+// for a concern pack its page) are provided so the viewer can switch presentation without any store
 // mutations beyond `setActiveView`.
 
 import type { C4Node, C4Relation, C4ElementType, DiagramData, DiagramSequence, DiagramView } from '@radical/common/c4'
@@ -14,21 +14,30 @@ import { builtInGovernanceMetamodel } from '@radical/common/metamodel'
 import { twinIds, type HubConcept, type TemplateParam } from '@radical/common/hubFormat'
 import { resolveParamValues } from '@radical/common/hubImport'
 import { answerTexts, decisionStatus, pickVariant } from '@radical/common/concerns'
+import { scopeAnswersFor, type ScopeAnswers } from '@radical/common/concernScope'
 import { conceptViewsToDiagram } from '@radical/ui/viewer'
 
 export const HUB_WIKI_VIEW_ID = 'hub-wiki'
 export const HUB_TABLE_VIEW_ID = 'hub-table'
+/** The pack as one page (PackPage.tsx), which reads the pack, not the store. */
+export const HUB_READ_VIEW_ID = 'hub-read'
 
-export type HubViewKind = 'canvas' | 'wiki' | 'table'
+export type HubViewKind = 'read' | 'canvas' | 'wiki' | 'table'
 
-/** View a concept opens in by default: single-element governance concepts
+/** The views a concept can be shown in, in the order of its tabs. */
+export const viewKindsOf = (concept: Pick<HubConcept, 'category'>): HubViewKind[] =>
+  concept.category === 'concern' ? ['read', 'canvas', 'wiki', 'table'] : ['canvas', 'wiki', 'table']
+
+/** View a concept opens in by default: a concern pack as its page, single-element governance concepts
  *  read best as a document page, multi-element bundles as a diagram. */
 export function defaultViewKind(concept: HubConcept): HubViewKind {
+  if (concept.category === 'concern') return 'read'
   if (concept.nodes.length > 1) return 'canvas'
   return concept.category === 'pattern' || concept.category === 'blueprint' ? 'canvas' : 'wiki'
 }
 
 export function viewIdForKind(kind: HubViewKind): string | null {
+  if (kind === 'read') return HUB_READ_VIEW_ID
   if (kind === 'wiki') return HUB_WIKI_VIEW_ID
   if (kind === 'table') return HUB_TABLE_VIEW_ID
   return null
@@ -37,6 +46,7 @@ export function viewIdForKind(kind: HubViewKind): string | null {
 /** Mode a view belongs to. Pass the loaded views so the concept's own named
  *  wiki / table views are recognised (everything else is a canvas view). */
 export function kindForViewId(viewId: string | null, views?: Record<string, DiagramView>): HubViewKind {
+  if (viewId === HUB_READ_VIEW_ID) return 'read'
   if (viewId === HUB_WIKI_VIEW_ID) return 'wiki'
   if (viewId === HUB_TABLE_VIEW_ID) return 'table'
   const kind = viewId ? views?.[viewId]?.kind : undefined
@@ -45,9 +55,9 @@ export function kindForViewId(viewId: string | null, views?: Record<string, Diag
   return 'canvas'
 }
 
-/** True for the viewer's synthetic all-elements wiki / table views. */
+/** True for the viewer's synthetic views of the whole concept. */
 export function isSyntheticViewId(viewId: string | null): boolean {
-  return viewId === HUB_WIKI_VIEW_ID || viewId === HUB_TABLE_VIEW_ID
+  return viewId === HUB_WIKI_VIEW_ID || viewId === HUB_TABLE_VIEW_ID || viewId === HUB_READ_VIEW_ID
 }
 
 /** Fill `{{KEY}}` placeholders with each parameter's default, or its hint, as
@@ -67,9 +77,11 @@ export function packQuestions(concept: HubConcept): TemplateParam[] {
   return (concept.templateParams ?? []).filter((p) => concept.category === 'concern' || p.options?.length)
 }
 
-/** The answers a concern pack opens with: each question's default. */
-export function defaultAnswers(concept: HubConcept): Record<string, string> {
-  return Object.fromEntries(packQuestions(concept).map((p) => [p.key, p.defaultValue ?? p.options?.[0].value ?? '']))
+/** The answers a concern pack opens with: what the project profile
+ *  proposes, else each question's default, as Studio's wizard does. */
+export function defaultAnswers(concept: HubConcept, profile?: ScopeAnswers): Record<string, string> {
+  const proposed = profile ? scopeAnswersFor(concept.concern?.scopeAnswers, concept.concern?.scope?.questions, profile) : {}
+  return Object.fromEntries(packQuestions(concept).map((p) => [p.key, proposed[p.key] ?? p.defaultValue ?? p.options?.[0].value ?? '']))
 }
 
 /** The pack as the answers make it, as Studio's concern wizard imports it:
@@ -199,6 +211,7 @@ export function conceptToDiagramData(concept: HubConcept, opts: { layoutFrom?: s
     ),
     { id: HUB_WIKI_VIEW_ID, name: 'Wiki', kind: 'wiki', nodeIds: allIds, positions: {}, wikiFocusId: firstRoot },
     { id: HUB_TABLE_VIEW_ID, name: 'Table', kind: 'table', nodeIds: allIds, positions: {} },
+    ...(concept.category === 'concern' ? [{ id: HUB_READ_VIEW_ID, name: 'Read', kind: 'wiki' as const, nodeIds: allIds, positions: {}, wikiFocusId: firstRoot }] : []),
   ]
 
   if (opts.lookingAt) lookingAt(views, opts.lookingAt, ids)

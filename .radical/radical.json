@@ -291,8 +291,11 @@
       "packages/common/tests/hubImport.test.ts › a Hub concept file opened as a model",
       "packages/common/tests/hubImport.test.ts › a concept imported twice"
     ] },
-    { "element": "c654cbb0-9875-4bc6-8a6a-ae0e1799961a", "name": "Two packs from a Hub link", "tests": [
-      "apps/e2e/tests/studio/hub-import.spec.ts › several concern packs from a Hub link open their wizards one after another, each with its view"
+    { "element": "c654cbb0-9875-4bc6-8a6a-ae0e1799961a", "name": "Packs from a Hub link added at once", "tests": [
+      "apps/e2e/tests/studio/hub-import.spec.ts › several packs of a Hub link are chosen on one list and come in as one step, each with its view (Packs from a Hub link added at once)",
+      "apps/studio/tests/hubPacksAtOnce.test.ts › adds them as one undo step, each in its own view and none in the view open",
+      "apps/e2e/tests/studio/hub-import.spec.ts › the packs that are on for the project are added from the import dialog together, those the model has decided on left out",
+      "apps/e2e/tests/studio/hub-import.spec.ts › several packs for a model whose metamodel holds no decisions: said once, nothing to add"
     ] },
     { "element": "4e70122a-84a8-49dc-887d-3ecc81756b94", "name": "Unknown concept link", "tests": [
       "apps/e2e/tests/hub/hub.spec.ts › an unknown concept link falls back to the catalogue"
@@ -3682,7 +3685,8 @@
     ] },
     { "element": "e0d32b4d-46f1-422a-9667-9460bfdbff75", "name": "A Hub link waits for a model", "tests": [
       "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link with no model open waits on the Welcome screen, and its import opens over the model picked",
-      "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link waits across a reload of the Welcome screen until its import opens, and after that a reload asks nothing"
+      "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link waits across a reload of the Welcome screen until its import opens, and after that a reload asks nothing",
+      "apps/e2e/tests/studio/hub-import.spec.ts › the Welcome screen says how many packs wait when a Hub link brings a whole project's (A Hub link waits for a model)"
     ] },
     { "element": "73a10d21-ba23-42ef-92f0-08ca353e6867", "name": "One run panel at a time", "tests": [
       "apps/e2e/tests/studio/folders.spec.ts › the Forge and Assay buttons show their own run panel, one at a time, and closing it leaves none open"
@@ -3924,8 +3928,8 @@
       "apps/cli/src/setup.test.ts"
     ] },
     { "element": "1d597a0b-6963-41de-ab0e-4c7767a496e9", "name": "Practices of delivery, speed and use", "tests": [
-      "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › a rule says what the answer about old violations says (Practices of delivery, speed and use)",
-      "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › CI/CD names the checks of every pull request, Performance holds the API and the Web Vitals to limits, Accessibility holds WCAG 2.2 AA, Usability holds one navigation and a trial with new people (Practices of delivery, speed and use)"
+      "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › CI/CD names the checks of every pull request, Performance holds the API and the Web Vitals to limits, Accessibility holds WCAG 2.2 AA, Usability holds one navigation and a trial with new people (Practices of delivery, speed and use)",
+      "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › old violations may stay up to the number there are today, and every number a pack asks for is checked by a rule (Practices of delivery, speed and use)"
     ] },
     { "element": "26212cbf-1206-43bc-853f-2c0e42d2f131", "name": "CI/CD pack imported", "tests": [
       "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › CI/CD is measured by the github-actions sensor on GitHub and by the team elsewhere, and asks for an approval only where a second person can give one (CI/CD pack imported)"
@@ -4307,7 +4311,7 @@
       "apps/bench/tests/forgeLive.test.ts › a live Forge run is judged without a model, but for the judging model › weighs what the brief asked for against what the Hub's packs brought, and the judge sees the two apart (Hub weight judged apart)"
     ] },
     { "element": "ad3b30c0-0b82-4d82-8415-dd54a0922f68", "name": "Hub weight of a small system held", "tests": [
-      "packages/hub-catalogue/tests/profile.test.ts › the project profile › a small shop gets at most 17 packs, 61 elements and no requirement (Hub weight of a small system held)"
+      "packages/hub-catalogue/tests/profile.test.ts › the project profile › a small shop gets at most 18 packs, 65 elements and no requirement (Hub weight of a small system held)"
     ] },
     { "element": "8bd026f3-dd0f-49a6-9872-f084ef1b68a1", "name": "One action bar through a run", "tests": [
       "apps/e2e/tests/studio/forge.spec.ts › the Forge panel has one action bar: one row at every step, the main action at its right end, each button saying what it does, the rare actions in the ⋯ menu, and what Forge asks on top (One action bar, Buttons say what happens, Asks stand first)"
@@ -4673,7 +4677,8 @@
     { "element": "d222910a-9cdd-4ba2-a75f-9bb74f2aa5d4", "name": "Find a pack to import", "tests": [
       "apps/e2e/tests/studio/hub-import.spec.ts › the import dialog filters concern packs by group, counts them and keeps its size",
       "apps/e2e/tests/studio/hub-import.spec.ts › the import dialog marks the packs made for another metamodel",
-      "apps/e2e/tests/studio/hub-import.spec.ts › the import dialog marks a pack added in this session, and no pack made for the model's own metamodel"
+      "apps/e2e/tests/studio/hub-import.spec.ts › the import dialog marks no pack made for the model's own metamodel",
+      "apps/e2e/tests/studio/hub-import.spec.ts › the packs that are on for the project are added from the import dialog together, those the model has decided on left out"
     ] },
     { "element": "40c1471c-490c-4b28-9efd-222e926076c4", "name": "Narrow by tag and status", "tests": [
       "packages/ui/tests/hubCatalogue.test.ts › tag and status chips › a chosen tag leaves only the concepts that carry it, and a second tag adds those that carry the other",
@@ -4682,7 +4687,8 @@
       "packages/ui/tests/hubCatalogue.test.ts › tag and status chips › each chip has the number of concepts of the whole catalogue that carry its value, the most used first",
       "packages/ui/tests/hubCatalogue.test.ts › tag and status chips › a catalogue where no concept has a status has no status chip",
       "apps/hub/tests/hubViewer.test.ts › hub route › round-trips multi-value tag/status facets and a sort key",
-      "apps/e2e/tests/hub/catalogue.spec.ts › tag and status chips filter the catalogue with the category and the search, show their counts, and are kept in the page link"
+      "apps/e2e/tests/hub/catalogue.spec.ts › tag and status chips filter the catalogue with the category and the search, show their counts, and are kept in the page link",
+      "apps/e2e/tests/hub/hub.spec.ts › the published catalogue offers no filter by status and no sort by connections, which its packs do not have, and a card repeats no numbers"
     ] },
     { "element": "64e72307-ba1b-492e-9402-1e6307f9c83e", "name": "Explore a concept unsaved", "tests": [
       "apps/hub/tests/viewerSavesNothing.test.ts › the Hub page › declares the viewer profile in a plain script before its module",
@@ -4700,7 +4706,8 @@
       "packages/ui/tests/hubCatalogue.test.ts › the Sort list › a sort orders what the chips left",
       "apps/hub/tests/hubViewer.test.ts › hub route › round-trips multi-value tag/status facets and a sort key",
       "apps/hub/tests/hubViewer.test.ts › hub route › ignores an unknown sort key",
-      "apps/e2e/tests/hub/catalogue.spec.ts › the Sort list orders the catalogue by Name, Category or Connections, Connections as one ranked list, and a sort other than Name is kept in the page link"
+      "apps/e2e/tests/hub/catalogue.spec.ts › the Sort list orders the catalogue by Name, Category or Connections, Connections as one ranked list, and a sort other than Name is kept in the page link",
+      "apps/e2e/tests/hub/hub.spec.ts › the published catalogue offers no filter by status and no sort by connections, which its packs do not have, and a card repeats no numbers"
     ] },
     { "element": "6dc8ed65-88f5-4910-91db-f0b218584efc", "name": "Provider switch clears chat", "tests": [
       "apps/e2e/tests/studio/ai-assistant.spec.ts › making another provider the active one clears the conversation and the last answer, and the next prompt starts a new conversation"
@@ -4936,8 +4943,8 @@
       "packages/common/tests/forgeHubCheck.test.ts › the Hub check after a stage › an empty place is a text field: the description's words to begin with, or empty, and what is typed is the answer (Stack asked in Forge)"
     ] },
     { "element": "d9be3705-eee8-4068-adfc-a8b60843811a", "name": "Stack typed on the Hub", "tests": [
-      "apps/hub/tests/hubViewer.test.ts › DESCRIBE › an empty place reads as not answered and the decision as proposed, until it is typed (Stack typed on the Hub)",
-      "apps/e2e/tests/hub/hub.spec.ts › the technology stack is an empty place: proposed until it is typed, accepted then (Stack typed on the Hub)"
+      "apps/e2e/tests/hub/hub.spec.ts › the technology stack is an empty place: proposed until it is typed, accepted then (Stack typed on the Hub)",
+      "apps/hub/tests/hubViewer.test.ts › a concern pack's answers › an empty place reads as not answered and the decision as proposed, until it is typed (Stack typed on the Hub)"
     ] },
     { "element": "f7166847-4c76-446a-90aa-375d90964545", "name": "Pack rules carry conditions", "tests": [
       "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › every rule brings its condition, its review or says that a test checks it, and a metric means one thing in all packs (Pack rules carry conditions)"
@@ -4945,6 +4952,37 @@
     { "element": "9e072c50-0579-4c6b-8ed4-3f582edba368", "name": "Counted rule judged by any sensor", "tests": [
       "packages/hub-catalogue/tests/concernPacks.test.ts › concern packs › a counted rule is judged by the number any sensor of the repository writes (Counted rule judged by any sensor)",
       "apps/mcp/src/forge.test.ts › forge_import_hub_concept › says what is left so that each rule is checked: a number to measure, a test to bind, a review to make (Counted rule judged by any sensor)"
+    ] },
+    { "element": "2cc1b969-63e7-4a23-9ecf-2dcd5e84e41e", "name": "Pack read on its page", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › the page of a pack reads with the answers: the decision, each rule, its condition and who checks it (Pack read on its page)",
+      "apps/hub/tests/hubViewer.test.ts › a concern pack's answers › reads as one page: the decision, why, what it costs, and each rule with its condition and who checks it (Pack read on its page)",
+      "apps/e2e/tests/hub/hub.spec.ts › concept read view"
+    ] },
+    { "element": "909e629b-9827-4e20-a93c-9a1dc2f8229b", "name": "Packs of a project found on the Hub", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › five answers on the first page say which packs a project needs, and the list and its link keep to them (Packs of a project found on the Hub)",
+      "apps/hub/tests/hubViewer.test.ts › hub route › keeps the answers about the project in the link of the first page and of the catalogue, and hands them to Studio (Packs of a project found on the Hub)",
+      "apps/hub/tests/hubViewer.test.ts › a concern pack's answers › opens on the answers the project profile proposes, the rest at their defaults"
+    ] },
+    { "element": "89746332-0ac8-49f3-86e8-4e82013a6771", "name": "Profile handed from the Hub to Studio", "tests": [
+      "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link brings the project profile with its packs to a model with none (Profile handed from the Hub to Studio)",
+      "apps/e2e/tests/studio/hub-import.spec.ts › a Hub link brings the project profile with its packs to a model with one of its own (Profile handed from the Hub to Studio)"
+    ] },
+    { "element": "7674b61f-6a1f-46b8-b4e4-6617c1424557", "name": "Linter errors counted without a script", "tests": [
+      "apps/cli/src/sensors/sarif.test.ts › radical sense sarif › gives a count over every tool the name a rule of a pack asks for (Linter errors counted without a script)"
+    ] },
+    { "element": "2b2b7b2a-8547-4e5b-adc0-b883460e2835", "name": "Personal data in every profile", "tests": [
+      "packages/hub-catalogue/tests/profile.test.ts › the project profile › data about people switches on what protects it, whatever else the profile says (Personal data in every profile)"
+    ] },
+    { "element": "b0ae1d15-4204-4c0b-8036-d522cb3053ee", "name": "Hub first page holds still", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › the first page has its questions from the start and moves nothing when the catalogue arrives, on a desktop (Hub first page holds still)",
+      "apps/e2e/tests/hub/hub.spec.ts › the first page has its questions from the start and moves nothing when the catalogue arrives, on a phone (Hub first page holds still)",
+      "apps/e2e/tests/site/fonts.spec.ts › hub: text at once, Inter when it arrives, nothing moved, nothing from another server"
+    ] },
+    { "element": "44e442a7-298d-4e83-aa65-4fdbcd449970", "name": "Pack closed where it was opened", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › a pack opened from the first page closes back to it, where the reader was (Pack closed where it was opened)"
+    ] },
+    { "element": "0b7ee18e-11a6-4700-98fd-4f97ed1868ad", "name": "Every variant kept off the page", "tests": [
+      "apps/e2e/tests/hub/hub.spec.ts › the page of a pack shows one set of answers, never every variant at once (Every variant kept off the page)"
     ] }
   ]
 }

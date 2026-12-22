@@ -52,14 +52,17 @@ export interface RuleSpec {
   trigger?: typeof FITNESS_TRIGGERS[number]
   every?: string
   /** The condition the number has to meet, where the rule counts something: a
-   *  metric whose name means the same in every pack, one condition a line;
-   *  or one for each value of a question's answer. The project brings what
-   *  measures it (ADR Packs name the metric, repositories measure it). */
-  metrics?: string | { key: string; by: Record<string, string> }
+   *  metric whose name means the same in every pack, one condition a line.
+   *  The project brings what measures it (ADR Packs name the metric,
+   *  repositories measure it). */
+  metrics?: string
   /** About behaviour: a test checks it, and the team binds its test, whose name a pack cannot know. */
   tested?: true
   /** Kept by a person, not a sensor: its condition is their review, no older than `every`. */
   manual?: true
+  /** The number says less than the rule: a person confirms the rest, and the
+   *  rule passes with both. How long that holds ("90d"). */
+  confirmed?: string
   /** Several parts together at run time, not one part alone. */
   holistic?: true
   /** The built-in sensor that measures it (PACK_SENSORS) and the conditions
@@ -115,20 +118,19 @@ function withoutSensor(spec: PackSpec, when: When): When {
 /** A rule as the document holds it: the answers it comes for, and how it is checked. */
 interface RuleForm { id: string; rule: RuleSpec; when?: When; condition: { measure?: string; metrics?: string; max_age?: string } }
 
-/** The forms of a rule: one, or one for each answer its condition or its sensor depends on. */
+/** The forms of a rule: one, or two where a sensor measures it for some answers only. */
 function ruleForms(spec: PackSpec, rule: RuleSpec): RuleForm[] {
   const { id, when, metrics, sensor } = rule
-  if (metrics && typeof metrics === 'object') {
-    return Object.entries(metrics.by).map(([value, line], i) => ({ id: i ? `${id}-${value}` : id, rule, when: { ...when, [metrics.key]: [value] }, condition: { metrics: line } }))
-  }
-  if (rule.manual) return [{ id, rule, when, condition: { metrics: `review(${rule.label}) passed`, max_age: rule.every } }]
-  if (!sensor) return [{ id, rule, when, condition: metrics ? { metrics } : {} }]
-  const measured = { measure: sensor.name, metrics: sensor.metrics }
+  const review = `review(${rule.label}) passed`
+  const counted = (lines: string): RuleForm['condition'] => (rule.confirmed ? { metrics: `${lines}\n${review}`, max_age: rule.confirmed } : { metrics: lines })
+  if (rule.manual) return [{ id, rule, when, condition: { metrics: review, max_age: rule.every } }]
+  if (!sensor) return [{ id, rule, when, condition: metrics ? counted(metrics) : {} }]
+  const measured = { measure: sensor.name, ...counted(sensor.metrics) }
   if (!sensor.when) return [{ id, rule, when, condition: measured }]
   return [
     { id, rule, when: { ...when, ...sensor.when }, condition: measured },
     // The same number for the other answers, measured by a sensor of the project's own.
-    { id: `${id}-own-sensor`, rule, when: { ...when, ...withoutSensor(spec, sensor.when) }, condition: { metrics: sensor.metrics } },
+    { id: `${id}-own-sensor`, rule, when: { ...when, ...withoutSensor(spec, sensor.when) }, condition: counted(sensor.metrics) },
   ]
 }
 
@@ -181,14 +183,13 @@ export const packFileText = (spec: PackSpec): string => `${JSON.stringify(buildP
 /** Where a spec's built file goes, relative to the catalogue. */
 export const packFile = (spec: Pick<PackSpec, 'id'>): string => `concern/${spec.id}.radical`
 
-/** Every condition line of a rule, over all answers. */
-export const conditionLines = (r: RuleSpec): string =>
-  r.sensor?.metrics ?? (typeof r.metrics === 'object' ? Object.values(r.metrics.by).join('\n') : r.metrics ?? '')
+/** The conditions over what a rule counts. */
+export const conditionLines = (r: RuleSpec): string => r.sensor?.metrics ?? r.metrics ?? ''
 
 /** What a spec has wrong that its document does not show: a sensor a pack
  *  cannot know, or conditions radical check cannot read. */
 export const specProblems = (spec: PackSpec): string[] =>
-  spec.rules.flatMap((r) => [...ruleProblems(r), ...checkProblems(spec, r), ...conditionProblems(r)].map((problem) => `rule "${r.id}"${problem}`))
+  spec.rules.flatMap((r) => [...ruleProblems(r), ...checkProblems(r), ...conditionProblems(r)].map((problem) => `rule "${r.id}"${problem}`))
 
 /** A characteristic, event or period that is none. */
 function ruleProblems(r: RuleSpec): string[] {
@@ -196,20 +197,17 @@ function ruleProblems(r: RuleSpec): string[] {
   if (!FITNESS_CHARACTERISTICS.includes(r.characteristic)) errors.push(`: characteristic "${r.characteristic}" is not one of ${FITNESS_CHARACTERISTICS.join(', ')}`)
   if (r.trigger && !FITNESS_TRIGGERS.includes(r.trigger)) errors.push(`: trigger "${r.trigger}" is not one of ${FITNESS_TRIGGERS.join(', ')}`)
   if (r.every && !/^\d+[dw]$/.test(r.every)) errors.push(`: every "${r.every}" is no period (as in "90d")`)
+  if (r.confirmed && !/^\d+[dw]$/.test(r.confirmed)) errors.push(`: confirmed "${r.confirmed}" is no period (as in "90d")`)
   if (r.manual && !r.every) errors.push(' is kept by a person but does not say how often (every)')
   return errors
 }
 
 /** Not checked in one way, or in one a pack cannot know. */
-function checkProblems(spec: PackSpec, r: RuleSpec): string[] {
+function checkProblems(r: RuleSpec): string[] {
   const errors: string[] = []
   const ways = [r.metrics, r.tested, r.manual, r.sensor].filter(Boolean).length
   if (ways !== 1) errors.push(` says ${ways ? 'more than one way' : 'no way'} it is checked: one of metrics (it counts something), sensor, tested or manual`)
-  if (r.metrics && typeof r.metrics === 'object') {
-    const { key, by } = r.metrics
-    const values = spec.questions?.find((q) => q.key === key)?.options?.map((o) => o.value) ?? []
-    if ([...values].sort().join() !== Object.keys(by).sort().join()) errors.push(`: its conditions are not one for each answer to ${key} (${values.join(', ')})`)
-  }
+  if (r.confirmed && !r.metrics && !r.sensor) errors.push(' is confirmed by a person beside a number, but counts nothing')
   if (r.sensor && !parseMeasure(r.sensor.name).every((m) => (PACK_SENSORS as readonly string[]).includes(m.sensor))) {
     errors.push(` measures with ${r.sensor.name}: a pack names only the built-in sensors whose metrics it knows (${PACK_SENSORS.join(', ')})`)
   }

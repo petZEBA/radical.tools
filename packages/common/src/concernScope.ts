@@ -22,8 +22,10 @@ export interface ScopeQuestion {
   label: string
   /** Its name in a word or two, to say an answer with ("Size: one team"). */
   title?: string
-  /** `others`: how to say "any answer but this one", for a rule that lists them all. */
-  options: Array<{ value: string; label: string; description: string; others?: string }>
+  /** `says`: the answer as a sentence about the project ("a team builds
+   *  it"), for a pack's rule in words; `orMore`: the same for this answer
+   *  and all after it ("a team or more builds it"). */
+  options: Array<{ value: string; label: string; description: string; says?: string; orMore?: string }>
   /** The answer when nothing says otherwise: the smaller, simpler system. */
   default: string
   /** Why the group asks it, for the person and the AI. */
@@ -65,34 +67,58 @@ export function inScope(scope: ConcernScope | undefined, answers: ScopeAnswers |
   return scope.when.some((c) => holds(c, full))
 }
 
-const answerWords = (scope: ConcernScope, key: string, values: string[]): string => {
-  const q = scope.questions.find((x) => x.key === key)
-  const title = q?.title ?? q?.label ?? key
-  const left = q?.options.filter((o) => !values.includes(o.value)) ?? []
-  if (values.length > 1 && left.length === 1 && left[0].others) return `${title}: ${left[0].others}`
-  return `${title}: ${values.map((v) => q?.options.find((o) => o.value === v)?.label ?? v).join(' or ')}`
+/** The words for several answers that go from one to the last ("a team or
+ *  more builds it"), where the question has them. */
+function onwards(scope: ConcernScope, key: string, values: string[]): string | undefined {
+  const options = scope.questions.find((x) => x.key === key)?.options ?? []
+  const first = options.findIndex((o) => values.includes(o.value))
+  if (first < 0 || values.length < 2 || !options.slice(first).every((o) => values.includes(o.value))) return undefined
+  return options[first].orMore
 }
 
-/** A pack's rule in words: "Size: one team or several teams", "Size:
- *  anything but a prototype"; "every project" for a pack without conditions. */
+const answerWords = (scope: ConcernScope, key: string, values: string[]): string => {
+  const range = onwards(scope, key, values)
+  if (range) return range
+  const q = scope.questions.find((x) => x.key === key)
+  const options = q?.options ?? []
+  const picked = values.map((v) => options.find((o) => o.value === v))
+  if (picked.every((o) => o?.says)) return picked.map((o) => o!.says).join(' or ')
+  return `${q?.title ?? q?.label ?? key}: ${values.map((v, i) => picked[i]?.label ?? v).join(' or ')}`
+}
+
+/** A pack's rule in words, to follow "when": "a team or more builds it",
+ *  "customers use it and it keeps data about people"; "every project" for a
+ *  pack without conditions. */
 export function ruleInWords(scope: ConcernScope | undefined): string {
   if (!scope?.when) return 'every project'
-  return scope.when.map((c) => Object.entries(c).map(([key, values]) => answerWords(scope, key, values)).join(', and ')).join('; or ')
+  return scope.when.map((c) => Object.entries(c).map(([key, values]) => answerWords(scope, key, values)).join(' and ')).join('; or ')
 }
 
-/** The answers that switch a pack on, in words: "Size: one team"; "every
- *  project" for a pack without conditions. Empty for a pack that is off. */
+/** Why a pack is on, in words: "it is more than a prototype", the condition
+ *  met rather than the answer given, or the answer itself where the condition
+ *  has no words of its own; "every project" for a pack without conditions. Empty for a pack that is off. */
 export function whyOn(scope: ConcernScope | undefined, answers: ScopeAnswers | undefined): string {
   if (!scope?.when) return 'every project'
   const full = fullScopeAnswers(scope.questions, answers)
   const met = scope.when.find((c) => holds(c, full))
-  return met ? Object.keys(met).map((key) => answerWords(scope, key, [full[key]])).join(', and ') : ''
+  return met ? Object.entries(met).map(([key, values]) => onwards(scope, key, values) ?? answerWords(scope, key, [full[key]])).join(' and ') : ''
 }
 
 /** Which answers would switch a pack on that is off, in words. Empty for a
  *  pack that is on. */
 export const whyOff = (scope: ConcernScope | undefined, answers: ScopeAnswers | undefined): string =>
   inScope(scope, answers) ? '' : ruleInWords(scope)
+
+/** The answers as a link holds them, the Hub's own and its one into Studio:
+ *  "SIZE:team,USERS:public". */
+export const formatProfile = (profile: ScopeAnswers): string => Object.entries(profile).map(([key, value]) => `${key}:${value}`).join(',')
+
+/** The answers a link holds, as they stand in it (profileProblem says
+ *  whether they are the profile's); none for a text that holds none. */
+export function parseProfile(text: string | null | undefined): ScopeAnswers | undefined {
+  const pairs = (text ?? '').split(',').map((pair) => pair.trim().split(':')).filter((p) => p.length === 2 && p[0] && p[1])
+  return pairs.length ? Object.fromEntries(pairs) as ScopeAnswers : undefined
+}
 
 /** Why the answers are none of the profile's, or null. */
 export function profileProblem(questions: ScopeQuestion[], answers: Record<string, unknown>): string | null {

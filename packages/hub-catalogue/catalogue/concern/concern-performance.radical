@@ -40,22 +40,27 @@
                 "value": "prototype",
                 "label": "a prototype",
                 "description": "A trial or a demo, thrown away or rewritten later.",
-                "others": "anything but a prototype"
+                "says": "it is a prototype"
               },
               {
                 "value": "small",
                 "label": "one or two people",
-                "description": "One or two people build it and know all of it."
+                "description": "One or two people build it and know all of it.",
+                "says": "one or two people build it",
+                "orMore": "it is more than a prototype"
               },
               {
                 "value": "team",
                 "label": "one team",
-                "description": "A team builds it, and people join and leave."
+                "description": "A team builds it, and people join and leave.",
+                "says": "a team builds it",
+                "orMore": "a team or more builds it"
               },
               {
                 "value": "teams",
                 "label": "several teams",
-                "description": "Several teams change it at the same time."
+                "description": "Several teams change it at the same time.",
+                "says": "several teams build it"
               }
             ]
           },
@@ -69,17 +74,20 @@
                 "value": "makers",
                 "label": "only the people who build it",
                 "description": "Nobody else signs in or depends on it.",
-                "others": "anyone but the people who build it"
+                "says": "only its makers use it"
               },
               {
                 "value": "staff",
                 "label": "people in the organisation",
-                "description": "Staff use it, from inside or signed in."
+                "description": "Staff use it, from inside or signed in.",
+                "says": "staff use it",
+                "orMore": "anyone but its makers uses it"
               },
               {
                 "value": "public",
                 "label": "customers or anyone",
-                "description": "People from outside the organisation use it."
+                "description": "People from outside the organisation use it.",
+                "says": "customers use it"
               }
             ]
           },
@@ -93,17 +101,20 @@
                 "value": "none",
                 "label": "nothing",
                 "description": "At most the names its own staff sign in with.",
-                "others": "any"
+                "says": "it keeps nothing about people"
               },
               {
                 "value": "personal",
                 "label": "ordinary personal data",
-                "description": "Names, addresses, phone numbers, orders."
+                "description": "Names, addresses, phone numbers, orders.",
+                "says": "it keeps personal data",
+                "orMore": "it keeps data about people"
               },
               {
                 "value": "sensitive",
                 "label": "sensitive data",
-                "description": "Health, money, children, or anything a leak of which does people real harm."
+                "description": "Health, money, children, or anything a leak of which does people real harm.",
+                "says": "it keeps sensitive data"
               }
             ]
           },
@@ -116,12 +127,14 @@
               {
                 "value": "no",
                 "label": "no",
-                "description": "Only its own pages and apps call it."
+                "description": "Only its own pages and apps call it.",
+                "says": "nobody outside calls its API"
               },
               {
                 "value": "yes",
                 "label": "yes",
-                "description": "Partners, customers or other teams build on it."
+                "description": "Partners, customers or other teams build on it.",
+                "says": "others call its API"
               }
             ]
           },
@@ -135,17 +148,20 @@
                 "value": "day",
                 "label": "within a day",
                 "description": "People wait or work around it.",
-                "others": "less than a day"
+                "says": "it may be down for a day"
               },
               {
                 "value": "hours",
                 "label": "within hours",
-                "description": "People cannot do their work or buy."
+                "description": "People cannot do their work or buy.",
+                "says": "it must be back within hours",
+                "orMore": "it must be back within hours"
               },
               {
                 "value": "hour",
                 "label": "within an hour",
-                "description": "Safety, a contract or a lot of money is at stake."
+                "description": "Safety, a contract or a lot of money is at stake.",
+                "says": "it must be back within an hour"
               }
             ]
           }
@@ -252,7 +268,7 @@
     {
       "id": "not-slower",
       "type": "fitness-fn",
-      "label": "No change slows the pages",
+      "label": "Fast before the merge",
       "x": 300,
       "y": 260,
       "characteristic": "performance-efficiency",
@@ -261,8 +277,8 @@
       "trigger": "pull-request",
       "invocation": "automated",
       "measure": "lighthouse",
-      "metrics": "web.lab.lcp.max{device=mobile} <= baseline + 10%\nweb.lab.cls.max{device=mobile} <= 0.1",
-      "description": "A pull request makes the main content show at most 10% later than on the main branch, and keeps the shift under 0.1.\n\nMeasured by: Run Lighthouse as a phone, three times on each main page, and give radical check the figures of the main branch as the baseline.",
+      "metrics": "web.lab.lcp.max{device=mobile} <= 2.5 s\nweb.lab.cls.max{device=mobile} <= 0.1",
+      "description": "In the lab, on a phone, the main content of every main page shows within 2.5 s, and the page shifts by at most 0.1.\n\nMeasured by: Run Lighthouse as a phone, three times on each main page, on every pull request.",
       "hubWhen": {
         "PAGES": [
           "yes"
