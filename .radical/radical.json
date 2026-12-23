@@ -23,7 +23,8 @@
     { "element": "fc8ca3f9-74c2-42df-ab7c-3a11fcbf2e8b", "name": "Radical benchmark", "paths": ["apps/bench"] },
     { "element": "5881ca2f-97e7-49c8-9a8c-4407cb94fc28", "name": "@radical/ci-reader", "paths": ["packages/ci-reader"] },
     { "element": "f2d51835-1d89-4283-a8b9-6f3b3e060f05", "name": "GitHub", "paths": [".github"] },
-    { "element": "1d8e9e95-fe2c-4f7b-94f1-f996647f0784", "name": "@radical/emaiglio-storage", "paths": ["packages/emaiglio-storage"] }
+    { "element": "1d8e9e95-fe2c-4f7b-94f1-f996647f0784", "name": "@radical/emaiglio-storage", "paths": ["packages/emaiglio-storage"] },
+    { "element": "54beb310-161d-4239-b493-f113f5864d49", "name": "Emaiglio entry", "paths": ["apps/mcp/src/emaiglio.ts"] }
   ],
   "verifies": [
     { "element": "1c0c7414-2092-4c70-a233-51bd95a280cc", "name": "Recover interrupted discussion sync", "tests": [
@@ -4909,6 +4910,9 @@
     ] },
     { "element": "2aa3582e-3d6a-48c7-b000-8b3d2a5254f4", "name": "Model in an Emaiglio project", "tests": [
       "packages/emaiglio-storage/tests/storage.test.ts"
+    ] },
+    { "element": "8d51a6b0-48ac-44ab-ab93-9ff24f9b3a85", "name": "Agent on an Emaiglio project", "tests": [
+      "apps/mcp/src/emaiglio.test.ts"
     ] }
   ]
 }

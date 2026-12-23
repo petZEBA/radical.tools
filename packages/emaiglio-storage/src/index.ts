@@ -14,8 +14,10 @@ export interface EmaiglioOptions {
   args?: string[]
 }
 
-/** The storage, and the call that ends the server behind it. */
+/** The storage, and the server behind it: its other tools, and the call that ends it. */
 export interface EmaiglioFolderStorage extends MdFolderStorage {
+  /** A tool of emaiglio-mcp (get_plan, create_issue, …): its structured result, its error text as the error. */
+  call<T>(name: string, args: Record<string, unknown>): Promise<T>
   close(): Promise<void>
 }
 
@@ -112,6 +114,7 @@ export async function emaiglioFolderStorage(projectId: string, options: Emaiglio
     read: async (path) => (await connection.call<{ content: string }>('model_file_read', { projectId, path })).content,
     write: async (path, content) => (await connection.call<{ stamp: string }>('model_file_write', { projectId, path, content })).stamp,
     remove: async (path) => { await connection.call('model_file_remove', { projectId, path }) },
+    call: (name, args) => connection.call(name, args),
     close: () => connection.close(),
   }
 }

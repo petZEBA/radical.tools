@@ -22,7 +22,7 @@ async function shipGrammars(): Promise<void> {
 
 export default defineConfig({
   // dist/index.js is the bin; src/index.ts stays a module a fork's bin can import.
-  entry: { index: 'src/bin.ts' },
+  entry: { index: 'src/bin.ts', emaiglio: 'src/emaiglioBin.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node20',
@@ -30,7 +30,7 @@ export default defineConfig({
   clean: true,
   // The product version, commit and day of this build (@radical/common/version).
   define: buildDefine(fileURLToPath(new URL('.', import.meta.url))),
-  noExternal: ['@radical/assay', '@radical/common', '@radical/hub-catalogue', '@radical/layout', '@radical/node-files'],
+  noExternal: ['@radical/assay', '@radical/common', '@radical/emaiglio-storage', '@radical/hub-catalogue', '@radical/layout', '@radical/node-files'],
   onSuccess: async () => {
     await cp(catalogue, 'dist/hub-catalogue', { recursive: true })
     // The tree-sitter runtime and the grammars Assay's readers parse code with (syntax.ts finds them beside the bundle).

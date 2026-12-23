@@ -14,7 +14,8 @@
   "keywords": ["mcp", "model-context-protocol", "architecture", "c4", "radical"],
   "type": "module",
   "bin": {
-    "radical-mcp": "dist/index.js"
+    "radical-mcp": "dist/index.js",
+    "radical-mcp-emaiglio": "dist/emaiglio.js"
   },
   "files": ["dist", "LICENSE"],
   "engines": {
@@ -44,6 +45,7 @@
     "@modelcontextprotocol/client": "2.6.0",
     "@radical/assay": "*",
     "@radical/common": "*",
+    "@radical/emaiglio-storage": "*",
     "@radical/hub-catalogue": "*",
     "@radical/layout": "*",
     "@radical/node-files": "*",
