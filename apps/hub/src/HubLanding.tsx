@@ -79,9 +79,10 @@ export function HubLanding({
           Best practices for your system,<br /><span className="accent">only those it needs.</span>
         </h1>
         <p className="hub-hero-sub">
-          A pack is one practice, such as secrets, backups or tests before a merge: a decision and up to three
-          rules that check it. Five answers about your project say which packs it needs. Add them to your model
-          in Radical Studio, and <code>radical check</code> says which rules hold.
+          A pack is one practice, such as secrets or backups: a decision and up to three rules that check it.
+          Five answers about your project say which packs it needs.
+          {/* A line of its own: another font's width moves no word to the next line while the page loads. */}
+          <br />Add them to your model, and <code>radical check</code> says which rules hold.
         </p>
         <form className="hub-hero-search" onSubmit={submitSearch} role="search">
           <input
