@@ -3497,6 +3497,12 @@
     "targetId": "ff9c535a-4924-4b30-b055-0a329c542dea"
   },
   {
+    "id": "1d3f1d65-e8c3-49f2-91c6-961ada8e53f9",
+    "relationType": "verifies",
+    "sourceId": "2aa3582e-3d6a-48c7-b000-8b3d2a5254f4",
+    "targetId": "8d670218-f801-4b91-9735-378b1efc594b"
+  },
+  {
     "id": "1d53a103-6042-48a3-be34-d3f2704836ca",
     "relationType": "traces-to",
     "sourceId": "462fb6fe-ebb3-4d97-bce7-fe19092d9f06",
@@ -3596,6 +3602,12 @@
     "relationType": "derives",
     "sourceId": "6d6844dc-3456-4ca4-8aa7-38f410282ef9",
     "targetId": "8cdfd6a8-d8fb-4a60-a617-0fa57407f9d9"
+  },
+  {
+    "id": "1e32c55f-0953-4f97-a382-fc1c76916cfc",
+    "relationType": "derives",
+    "sourceId": "8d670218-f801-4b91-9735-378b1efc594b",
+    "targetId": "dc21be3e-02b2-4cf0-89aa-4f6037176ee1"
   },
   {
     "id": "1e3bcc67-1746-4203-aa32-5fecc47dbe28",
@@ -9683,6 +9695,12 @@
     "relationType": "verifies",
     "sourceId": "e12c3ffe-a052-4c5d-b71f-579aa4d5f765",
     "targetId": "5fb82bb9-685e-48eb-a143-8d9c3f2d6262"
+  },
+  {
+    "id": "50213a01-2332-43e2-af58-b2d849ab3a06",
+    "relationType": "satisfies",
+    "sourceId": "1d8e9e95-fe2c-4f7b-94f1-f996647f0784",
+    "targetId": "8d670218-f801-4b91-9735-378b1efc594b"
   },
   {
     "id": "502c4bb9-9d65-4826-b8bb-45a3fae9282d",
@@ -20377,6 +20395,14 @@
     "targetId": "478754a3-1569-4483-8890-5bd586eba6e1"
   },
   {
+    "id": "a7f5b7da-3dac-41bc-962f-d02f83f5cba8",
+    "label": "reads and writes the model files of a project",
+    "relationType": "interacts",
+    "sourceId": "1d8e9e95-fe2c-4f7b-94f1-f996647f0784",
+    "targetId": "0bfc5340-c28a-4ce2-a169-4d3cdd5e5bbd",
+    "technology": "MCP JSON-RPC over stdio"
+  },
+  {
     "id": "a801f435-e1a6-465f-8115-a21f1e8c7c15",
     "relationType": "verifies",
     "sourceId": "0e76618e-7acf-46d3-bbc8-f9fdbfbdf7ea",
@@ -29695,6 +29721,12 @@
     "relationType": "performed-by",
     "sourceId": "7c077b3c-b485-4a88-b02e-d8aec3e028ff",
     "targetId": "f2d51835-1d89-4283-a8b9-6f3b3e060f05"
+  },
+  {
+    "id": "f4497056-ca42-4011-b477-281c2d98bc58",
+    "relationType": "constrains",
+    "sourceId": "c62163c9-fcfd-4052-9e57-c9571582f8c9",
+    "targetId": "1d8e9e95-fe2c-4f7b-94f1-f996647f0784"
   },
   {
     "id": "f45b388a-df3c-47e1-9332-4551e97d45d3",
