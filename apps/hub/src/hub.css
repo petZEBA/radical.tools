@@ -694,6 +694,8 @@
 
 @media (max-width: 640px) {
   .hub-hero { padding: 40px 0 32px; }
+  /* In one line in a stand-in font too, or the page moves when Inter comes. */
+  .hub-hero-eyebrow { gap: 5px; letter-spacing: 0.02em; white-space: nowrap; }
   .hub-hero-search { flex-direction: column; }
   .hub-hero-search input { flex: none; }
 }
@@ -838,6 +840,7 @@
 .hub-list-profile strong { color: var(--text-primary); }
 @media (max-width: 720px) {
   .hub-landing .hub-profile { grid-template-columns: minmax(0, 1fr); }
+  .hub-profile h2 { font-size: 16px; }
   .hub-profile-packs { border-left: 0; border-top: 1px solid var(--border-color); }
   .hub-page { padding: 20px 16px 40px; }
   .hub-page-rule dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
