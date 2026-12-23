@@ -1,13 +1,13 @@
 import { mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { buildToolDefs, noCanvasLayout, runTool, type ToolDef, type ToolRunContext } from '@radical/common/ai/tools'
+import { buildToolDefs, noCanvasLayout, runTool, type ToolDef, type ToolResult, type ToolRunContext } from '@radical/common/ai/tools'
 import { createModelFacade } from '@radical/common/ai/modelFacade'
 import { resolveWithNearIds } from '@radical/common/ai/nearId'
 import { buildMetamodelBrief, metamodelDetail } from '@radical/common/ai/metamodelContext'
 import { AI_MODELLING_RULES } from '@radical/common/ai/systemPrompt'
 import { MD_FOLDER_FORMAT_VERSION, MD_FOLDER_JSON_FILES, deserializeFromMdFolder, isOwnedMdFolderFile, isValidMdFolderManifest, keepMdFolderPaths, serializeToMdFolder, serializeToMdFolderWithPaths, type FolderFiles } from '@radical/common/formats/mdFolder'
-import { MdFolderSession, mergeMdFolderFiles } from '@radical/common/formats/mdFolderSync'
+import { MdFolderSession, mergeMdFolderFiles, type MdFolderStorage } from '@radical/common/formats/mdFolderSync'
 import { mergeNotices } from '@radical/common/modelMerge'
 import { builtInC4Metamodel, builtInGovernanceMetamodel, composeEarsSentence, requirementStatePhrase, validateModel, type Issue, type Metamodel } from '@radical/common/metamodel'
 import { diskFolderStorage } from '@radical/node-files/diskFolderStorage'
@@ -187,15 +187,40 @@ export interface CallOutcome {
 }
 
 /** Metamodels a new folder can start with (`--metamodel`). */
-export const PRESETS = {
+export const PRESETS: Readonly<Record<string, () => Metamodel>> = {
   radical: builtInGovernanceMetamodel,
   c4: builtInC4Metamodel,
-} as const
-export type PresetName = keyof typeof PRESETS
+}
+
+/** A tool an extension offers next to the server's. It runs as they do: on
+ *  the model read whole, through Forge's guard, and its changes written
+ *  unless its result is `readOnly`. */
+export interface ExtensionTool {
+  def: ToolDef
+  /** Writes nothing: no Forge guard, and the client's read-only hint. */
+  readOnly?: boolean
+  run(input: unknown, ctx: ToolRunContext): ToolResult | Promise<ToolResult>
+}
+
+/** What a program that embeds the server adds to it (ADR "MCP server
+ *  extension"). The folder stays where the run state lives (.state,
+ *  check.json, Forge and Assay runs); `storage` is where the model's files are. */
+export interface McpExtension {
+  /** The model's files of `folder`; the folder on disk without one. */
+  storage?: (folder: string) => MdFolderStorage
+  /** More metamodels a new model may start with, by name. */
+  presets?: Readonly<Record<string, () => Metamodel>>
+  tools?: readonly ExtensionTool[]
+}
+
+/** The presets of the server with an extension's. */
+export const presetsOf = (extension: McpExtension = {}): Readonly<Record<string, () => Metamodel>> =>
+  ({ ...PRESETS, ...extension.presets })
 
 export interface OpenOptions {
   /** Metamodel for a folder that holds no model yet; Radical by default, as in Studio. */
-  metamodel?: PresetName
+  metamodel?: string
+  extension?: McpExtension
 }
 
 function checkFiles(files: FolderFiles): void {
@@ -233,12 +258,18 @@ function checkData(data: DiagramData): void {
 
 /** Creates `path` when missing and, when it holds nothing but dot entries
  *  (.git, .DS_Store, Studio's .radical), writes a new model with the
- *  `preset` metamodel into it. */
-async function startIfEmpty(path: string, preset: PresetName): Promise<void> {
+ *  `preset` metamodel into it. An extension's storage is new when it lists no file. */
+async function startIfEmpty(path: string, preset: string, extension: McpExtension): Promise<void> {
   await mkdir(path, { recursive: true })
-  if (!(await readdir(path)).every((name) => name.startsWith('.'))) return
-  const session = new MdFolderSession(diskFolderStorage(path))
-  const created = await session.write(serializeToMdFolder({ nodes: [], relations: [], metamodel: PRESETS[preset]() }, basename(path)))
+  const storage = extension.storage?.(path)
+  const empty = storage
+    ? Object.keys(await storage.list()).length === 0
+    : (await readdir(path)).every((name) => name.startsWith('.'))
+  if (!empty) return
+  const session = new MdFolderSession(storage ?? diskFolderStorage(path))
+  const metamodel = presetsOf(extension)[preset]
+  if (!metamodel) throw new Error(`Unknown metamodel ${preset}`)
+  const created = await session.write(serializeToMdFolder({ nodes: [], relations: [], metamodel: metamodel() }, basename(path)))
   if (!created.ok) throw new Error(`Could not start a model in ${path}: it changed while being written`)
 }
 
@@ -437,11 +468,31 @@ export class FolderModel {
   tools: ToolDef[]
   private tail: Promise<unknown> = Promise.resolve()
 
-  private constructor(folder: string, private readonly preset: PresetName, metamodel: Metamodel | undefined) {
+  private readonly extensionTools: ReadonlyMap<string, ExtensionTool>
+
+  private constructor(folder: string, private readonly preset: string, metamodel: Metamodel | undefined, private readonly extension: McpExtension) {
     this.folder = folder
     this.assay = new Assay(folder, () => mappingRoot(folder))
-    this.tools = buildTools(metamodel)
+    this.extensionTools = new Map((extension.tools ?? []).map((tool) => [tool.def.name, tool]))
+    this.tools = this.toolsFor(metamodel)
     this.metamodelKey = JSON.stringify(metamodel)
+  }
+
+  private toolsFor(metamodel: Metamodel | undefined): ToolDef[] {
+    const own = buildTools(metamodel)
+    const clash = [...this.extensionTools.keys()].find((name) => own.some((tool) => tool.name === name))
+    if (clash) throw new Error(`The extension's tool ${clash} has the name of one of the server's`)
+    return [...own, ...[...this.extensionTools.values()].map((tool) => tool.def)]
+  }
+
+  /** Read-only: the server's own read-only tools and an extension's marked so. */
+  isReadOnly(name: string): boolean {
+    return READ_ONLY_TOOLS.has(name) || this.extensionTools.get(name)?.readOnly === true
+  }
+
+  /** The model files of the folder: the extension's storage, else the disk. */
+  private storage(): MdFolderStorage {
+    return this.extension.storage?.(this.folder) ?? diskFolderStorage(this.folder)
   }
 
   /** Rebuilds the tool schemas when `metamodel` differs from the one they
@@ -450,7 +501,7 @@ export class FolderModel {
     const key = JSON.stringify(metamodel)
     if (key === this.metamodelKey) return false
     this.metamodelKey = key
-    this.tools = buildTools(metamodel)
+    this.tools = this.toolsFor(metamodel)
     return true
   }
 
@@ -461,16 +512,17 @@ export class FolderModel {
     if (!folder) throw new Error('--folder is required')
     const path = resolve(folder)
     const preset = options.metamodel ?? 'radical'
-    await startIfEmpty(path, preset)
+    const extension = options.extension ?? {}
+    await startIfEmpty(path, preset, extension)
     const canonical = await realpath(path)
     if (!(await stat(canonical)).isDirectory()) throw new Error(`Not a directory: ${folder}`)
-    const opening = new MdFolderSession(diskFolderStorage(canonical))
+    const opening = new MdFolderSession(extension.storage?.(canonical) ?? diskFolderStorage(canonical))
     const files = await opening.readAll()
     await opening.cacheWritten()
     checkFiles(files)
     const data = deserializeFromMdFolder(files).data
     checkData(data)
-    return new FolderModel(canonical, preset, createModelFacade(data).getMetamodel?.())
+    return new FolderModel(canonical, preset, createModelFacade(data).getMetamodel?.(), extension)
   }
 
   /** The MCP client's name (claude-code, …), for the Forge run status. */
@@ -562,8 +614,8 @@ export class FolderModel {
     try {
       // The folder was emptied (or deleted) while the server ran, e.g. to try
       // again from scratch: start over there, as on startup.
-      await startIfEmpty(this.folder, this.preset)
-      const session = new MdFolderSession(diskFolderStorage(this.folder))
+      await startIfEmpty(this.folder, this.preset, this.extension)
+      const session = new MdFolderSession(this.storage())
       const before = await session.readAll()
       // The folder's cache, when this read found it out of date, is written
       // before the call ends: nothing of a call goes on after its answer.
@@ -991,7 +1043,8 @@ export class FolderModel {
         placeNext: (parentId) => placeNewNode(facade.getNodes(), parentId),
       }
       // While a Forge stage is open, its writes to earlier stages go through a proposal.
-      const refused = FORGE_TOOLS.has(name) || ASSAY_TOOLS.has(name) || READ_ONLY.has(name) ? null : this.forge.guard(name, input, ctx)
+      const extensionTool = this.extensionTools.get(name)
+      const refused = FORGE_TOOLS.has(name) || ASSAY_TOOLS.has(name) || READ_ONLY.has(name) || extensionTool?.readOnly ? null : this.forge.guard(name, input, ctx)
       if (refused) {
         this.restoreTempIds(priorTempIds)
         return { ok: false, text: refused }
@@ -1001,7 +1054,9 @@ export class FolderModel {
         ? await this.forge.call(name, input, ctx, facade)
         : ASSAY_TOOLS.has(name)
           ? await this.assay.call(name, input, ctx, facade)
-          : await runTool(name, input, ctx)
+          : extensionTool
+            ? await extensionTool.run(input, ctx)
+            : await runTool(name, input, ctx)
       // Assay reads the facade's refusals itself and answers with all of them.
       if (ASSAY_TOOLS.has(name) ? !result.ok : !result.ok || facade.lastError) {
         this.restoreTempIds(priorTempIds)
@@ -1010,7 +1065,7 @@ export class FolderModel {
       }
       // A run starting on a folder git saved no base for: the model before it.
       const forgeBase = name === 'forge_start' ? forgeModelBase(ownModel(data).nodes, ownModel(data).relations) : null
-      if (READ_ONLY.has(name) || result.readOnly) {
+      if (READ_ONLY.has(name) || extensionTool?.readOnly || result.readOnly) {
         result.commit?.()
         if (FORGE_TOOLS.has(name)) await this.writeForgeStatus()
         if (ASSAY_TOOLS.has(name)) await this.writeAssayStatus()

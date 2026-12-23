@@ -21,8 +21,7 @@ export function toolTitle(name: string): string {
 /** What a tool may do, for a client that asks before some of them. A writing
  *  tool counts as one that can remove, unless it only adds. Assay reads code,
  *  documents and running applications outside the model's repository. */
-export function toolAnnotations(name: string): ToolAnnotations {
-  const readOnlyHint = READ_ONLY_TOOLS.has(name)
+export function toolAnnotations(name: string, readOnlyHint = READ_ONLY_TOOLS.has(name)): ToolAnnotations {
   return {
     title: toolTitle(name),
     readOnlyHint,

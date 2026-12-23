@@ -21,7 +21,8 @@ async function shipGrammars(): Promise<void> {
 }
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // dist/index.js is the bin; src/index.ts stays a module a fork's bin can import.
+  entry: { index: 'src/bin.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node20',

@@ -1,7 +1,6 @@
-#!/usr/bin/env node
 import { McpServer, fromJsonSchema, type RegisteredTool } from '@modelcontextprotocol/server'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { FolderModel, PRESETS, type OpenOptions } from './folderModel'
+import { FolderModel, presetsOf, type McpExtension, type OpenOptions } from './folderModel'
 import { FORGE_PROCEDURE } from './forge'
 import { ASSAY_PROCEDURE } from './assay'
 import { CRUCIBLE_PROCEDURE } from './crucible'
@@ -10,7 +9,9 @@ import { findModelFolder } from '@radical/node-files/repositoryLayout'
 import { toolAnnotations, toolTitle } from './annotations'
 import { START_MODEL, START_MODEL_NAME, WAITING_INSTRUCTIONS, newModelFolder, projectDirectory } from './startModel'
 
-const USAGE = `Usage: radical-mcp [--folder <model-folder>] [--metamodel ${Object.keys(PRESETS).join('|')}]
+export type { ExtensionTool, McpExtension } from './folderModel'
+
+const usage = (presets: readonly string[]): string => `Usage: radical-mcp [--folder <model-folder>] [--metamodel ${presets.join('|')}]
   --folder     the Markdown model folder, absolute or relative to the working directory;
                a missing or empty folder becomes a new model. Without it: the
                project (CLAUDE_PROJECT_DIR, else the working directory) when it
@@ -20,7 +21,8 @@ const USAGE = `Usage: radical-mcp [--folder <model-folder>] [--metamodel ${Objec
   --metamodel  the metamodel of a new model (default: radical)
   --version    print the version`
 
-function parseArgs(args: string[]): { folder?: string } & OpenOptions {
+function parseArgs(args: string[], presets: readonly string[]): { folder?: string; metamodel?: string } {
+  const USAGE = usage(presets)
   const values = new Map<string, string>()
   // Both --folder <path> and --folder=<path>, the form the MCP Registry describes.
   args = args.flatMap((arg) => {
@@ -34,8 +36,8 @@ function parseArgs(args: string[]): { folder?: string } & OpenOptions {
   }
   const folder = values.get('--folder')
   const metamodel = values.get('--metamodel')
-  if (metamodel !== undefined && !(metamodel in PRESETS)) throw new Error(USAGE)
-  return { folder, metamodel: metamodel as OpenOptions['metamodel'] }
+  if (metamodel !== undefined && !presets.includes(metamodel)) throw new Error(USAGE)
+  return { folder, metamodel }
 }
 
 const INSTRUCTIONS = [
@@ -123,16 +125,18 @@ function toolSchema(inputSchema: Record<string, unknown>): ReturnType<typeof fro
   return { '~standard': { ...checked['~standard'], jsonSchema: shown['~standard'].jsonSchema } }
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2)
+/** Runs the server on stdio with the command line's `args`; `extension` is
+ *  what a program embedding it adds (ADR "MCP server extension"). */
+export async function runServer(args: string[], extension: McpExtension = {}): Promise<void> {
   if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
     process.stdout.write(`${displayVersion()}\n`)
     return
   }
-  const { folder: named, metamodel } = parseArgs(args)
+  const { folder: named, metamodel } = parseArgs(args, Object.keys(presetsOf(extension)))
+  const options: OpenOptions = { metamodel, extension }
   const project = projectDirectory()
   const folder = named ?? await findModelFolder(project)
-  let model = folder ? await FolderModel.open(folder, { metamodel }) : undefined
+  let model = folder ? await FolderModel.open(folder, options) : undefined
   const server = new McpServer(
     { name: 'radical-folder', version: displayVersion() },
     { instructions: model ? INSTRUCTIONS : `${WAITING_INSTRUCTIONS} ${INSTRUCTIONS}` },
@@ -151,7 +155,7 @@ async function main(): Promise<void> {
         title: toolTitle(tool.name),
         description: tool.description,
         inputSchema: schema,
-        annotations: toolAnnotations(tool.name),
+        annotations: toolAnnotations(tool.name, model.isReadOnly(tool.name)),
       }, async (input, ctx) => {
         // Progress goes out only to a client that asked for it with a token.
         const token = ctx.mcpReq._meta?.progressToken
@@ -178,7 +182,7 @@ async function main(): Promise<void> {
     const start = async (input: unknown): Promise<{ text: string; ok: boolean }> => {
       try {
         const target = await newModelFolder(project, (input as { folder?: unknown } | undefined)?.folder)
-        serve(await FolderModel.open(target, { metamodel }))
+        serve(await FolderModel.open(target, options))
         waiting.remove()
         return { ok: true, text: `The model is in ${target}. The other tools are listed now: call get_model_summary first.` }
       } catch (error) {
@@ -225,8 +229,3 @@ async function main(): Promise<void> {
     void Promise.resolve(model?.close()).then(() => process.exit(0))
   })
 }
-
-main().catch((error: unknown) => {
-  process.stderr.write(`radical-mcp: ${(error as Error).message}\n`)
-  process.exitCode = 1
-})

@@ -4898,6 +4898,13 @@
     { "element": "c1e60cc6-f481-47c0-8570-b67c0c219440", "name": "One pull request for the night's findings", "tests": [
       "tools/nightly-findings.test.ts › the standing pull request › keeps what is found again or could not be judged, takes out what holds, numbers round main",
       "tools/nightly-findings.test.ts › the standing pull request › is empty once every condition holds, and says what came and went"
+    ] },
+    { "element": "62903215-80eb-41a5-b687-b98915d7a5e3", "name": "Server with an extension", "tests": [
+      "apps/mcp/src/extension.test.ts › MCP server extension (Server with an extension) › keeps the model in the storage, starts it with the preset and runs the tools of the extension",
+      "apps/mcp/src/extension.test.ts › MCP server extension (Server with an extension) › refuses an extension tool named as one of the server's, and a preset it does not know"
+    ] },
+    { "element": "0729f37a-b654-4da5-9e85-12573abe4a11", "name": "Extension reaches the server", "tests": [
+      "apps/mcp/src/extension.test.ts"
     ] }
   ]
 }
